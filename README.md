@@ -14,8 +14,8 @@ doors run, one-way doors stop for a person.
 
 ## Status
 
-Built in short sessions. Each one ends with working code, a short note in
-`docs/`, and the decisions made in [DECISIONS.md](DECISIONS.md).
+Built in short sessions. Each one ends with working code and a short note in
+`docs/`.
 
 | Session | What | Status |
 |---|---|---|
