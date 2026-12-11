@@ -2,6 +2,30 @@
 
 Short records of choices made while building, and why. Newest first.
 
+## Session 3: risk ontology
+
+From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
+
+- **Door and data are separate.** A read is a two-way door, but a secret once
+  read can't be unread. The danger is the sequence: read private data, then
+  send data out (Simon Willison's "lethal trifecta"). The gate tracks this
+  across calls.
+- **"Depends" means the risk is in the arguments.** Base tier assumes the
+  worst; each call's arguments are re-checked. Only an argument that is
+  understood and known safe can lower it.
+- **Tier is door x reach x data.** Chess: irreversible, harmless, only logged.
+- **Changing a protection is its own effect**, always strict.
+- **Risk is keyed on server/tool**, never on the name.
+
+**Q1. Review the claude-draft labels.**
+_Your answer._
+
+**Q2. Is create-container execute, or two-way/org/none? Does it depend on the image?**
+_Your answer._
+
+**Q3. Should a description flag block, down-rank, or only show in review?**
+_Your answer._
+
 ## Session 2: tool retrieval
 
 **Q1. What if the agent writes bad step queries, and how to measure it?**

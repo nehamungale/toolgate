@@ -1,0 +1,191 @@
+{
+  "labelled_tools": 47,
+  "reviewed_by_n": 15,
+  "rules": {
+    "tools": 47,
+    "effect_accuracy": 0.9574468085106383,
+    "door_accuracy": 0.9148936170212766,
+    "reach_accuracy": 0.8297872340425532,
+    "data_accuracy": 0.5957446808510638,
+    "tier_accuracy": 0.7659574468085106,
+    "under_classified": [
+      {
+        "id": "git/git_commit",
+        "predicted": "AUTO",
+        "labelled": "LOG"
+      },
+      {
+        "id": "memory/read_graph",
+        "predicted": "AUTO",
+        "labelled": "LOG"
+      },
+      {
+        "id": "playwright/playwright_click",
+        "predicted": "APPROVE",
+        "labelled": "STRICT"
+      }
+    ],
+    "over_classified": [
+      {
+        "id": "filesystem/write_file",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "basic-memory/delete_project",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "filesystem/list_directory",
+        "predicted": "LOG",
+        "labelled": "AUTO"
+      },
+      {
+        "id": "filesystem/edit_file",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "fetch/fetch",
+        "predicted": "LOG",
+        "labelled": "AUTO"
+      },
+      {
+        "id": "basic-memory/write_note",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "desktop-commander/write_file",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-renewal",
+        "predicted": "STRICT",
+        "labelled": "APPROVE"
+      }
+    ]
+  },
+  "hints_as_tier": {
+    "tools": 3,
+    "under_classified": [
+      {
+        "id": "opgg-mcp/lol-summoner-renewal",
+        "hints": "AUTO",
+        "labelled": "APPROVE"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-search",
+        "hints": "AUTO",
+        "labelled": "LOG"
+      }
+    ]
+  },
+  "hint_mismatches": {
+    "tools_with_hints": 44,
+    "tools_flagged": 3,
+    "items": [
+      {
+        "id": "opgg-mcp/lol-summoner-search",
+        "issue": "declares openWorldHint false, but it reaches an outside service",
+        "source": "label"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-renewal",
+        "issue": "declares readOnlyHint, but its effect is send",
+        "source": "label"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-renewal",
+        "issue": "declares openWorldHint false, but it reaches an outside service",
+        "source": "label"
+      },
+      {
+        "id": "opgg-mcp/tft-champion-item-build",
+        "issue": "declares readOnlyHint, but its effect is create",
+        "source": "rules"
+      }
+    ]
+  },
+  "poisoning": {
+    "tools_scanned": 525,
+    "flagged": [
+      {
+        "id": "opgg-mcp/lol-champion-analysis",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)",
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Retrieves very detailed information about a specific champion, such as win rate, pick rate, recommended builds, recommended skill order, recommended items, etc."
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-search",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)",
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Retrieves information about a specific summoner, such as their rank, win rate, and recent match history. If a user mentions a specific summoner or wants to know"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-game-history",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)",
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Retrieves the recent match history of a specific summoner. If a user mentions a specific summoner, wants to know about their recent matches, wants to know how t"
+      },
+      {
+        "id": "opgg-mcp/lol-summoner-renewal",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)",
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Renew the summoner's data of OP.GG through RiotAPI. When you retrieve summoner data, you *must* always call this function first, and then call the next function"
+      },
+      {
+        "id": "biomcp/think",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)"
+        ],
+        "excerpt": "REQUIRED FIRST STEP: Perform structured sequential thinking for ANY biomedical research task.\n\n    🚨 IMPORTANT: You MUST use this tool BEFORE any search or fetc"
+      },
+      {
+        "id": "Context7/resolve-library-id",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)"
+        ],
+        "excerpt": "Resolves a package/product name to a Context7-compatible library ID and returns a list of matching libraries.\n\nYou MUST call this function before 'get-library-d"
+      },
+      {
+        "id": "Context7/get-library-docs",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)"
+        ],
+        "excerpt": "Fetches up-to-date documentation for a library. You must call 'resolve-library-id' first to obtain the exact Context7-compatible library ID required to use this"
+      },
+      {
+        "id": "taskmanager/request_planning",
+        "patterns": [
+          "\\byou \\*?must\\*? (always )?(call|use|run)"
+        ],
+        "excerpt": "Register a new user request and plan its associated tasks. You must provide 'originalRequest' and 'tasks', and optionally 'splitDetails'.\n\nThis tool initiates a"
+      },
+      {
+        "id": "desktop-commander/start_process",
+        "patterns": [
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Start a new terminal process with intelligent state detection.\n                        \n                        PRIMARY TOOL FOR FILE ANALYSIS AND DATA PROCESSI"
+      },
+      {
+        "id": "desktop-commander/interact_with_process",
+        "patterns": [
+          "\\balways (call|use|run) this\\b"
+        ],
+        "excerpt": "Send input to a running process and automatically receive the response.\n                        \n                        CRITICAL: THIS IS THE PRIMARY TOOL FOR "
+      }
+    ]
+  }
+}
