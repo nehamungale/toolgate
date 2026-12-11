@@ -2,6 +2,7 @@
 
     uv run python scripts/eval_risk.py            # rules classifier + checks
     uv run python scripts/eval_risk.py --llm      # also Claude (needs ANTHROPIC_API_KEY)
+    uv run python scripts/eval_risk.py --llm --provider ollama --model qwen3:14b   # local model
 
 Writes docs/risk-eval.json.
 """
@@ -11,12 +12,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import time
 from pathlib import Path
 
 import yaml
 
 from toolgate.catalog import load_tools
-from toolgate.classify import hint_mismatches, llm_profile, poisoning_flags, rules_profile
+from toolgate.classify import DEFAULT_MODELS, hint_mismatches, llm_profile, poisoning_flags, rules_profile
 from toolgate.ontology import Profile, Tier
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -68,6 +70,8 @@ def score(name: str, classify, tools: dict, labels: dict) -> dict:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--llm", action="store_true")
+    p.add_argument("--provider", choices=["anthropic", "ollama"], default="anthropic")
+    p.add_argument("--model", default=None, help="defaults: claude-sonnet-5-5 / qwen3:14b")
     args = p.parse_args()
 
     tools = {t.id: t for t in load_tools()}
@@ -77,9 +81,13 @@ def main() -> None:
 
     out["rules"] = score("rules", rules_profile, tools, labels)
     if args.llm:
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise SystemExit("--llm needs ANTHROPIC_API_KEY")
-        out["llm"] = score("llm", llm_profile, tools, labels)
+        if args.provider == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
+            raise SystemExit("--llm with anthropic needs ANTHROPIC_API_KEY; or use --provider ollama")
+        name = f"llm {args.provider}:{args.model or DEFAULT_MODELS[args.provider]}"
+        t0 = time.perf_counter()
+        out["llm"] = score(name, lambda t: llm_profile(t, args.provider, args.model), tools, labels)
+        out["llm"] |= {"provider": args.provider, "model": args.model or DEFAULT_MODELS[args.provider],
+                       "seconds": round(time.perf_counter() - t0, 1)}
 
     # Trusting MCP hints, on the labelled tools that declare any.
     declared = [(tid, hints_tier(tools[tid].annotations), Tier[row["tier"]])

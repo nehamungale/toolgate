@@ -113,3 +113,28 @@ def test_rules_classifier_on_clear_cases():
     assert rules_profile(tools["filesystem/write_file"]).door == Door.ONE_WAY
     assert rules_profile(tools["playwright/playwright_post"]).reach == Reach.EXTERNAL
     assert rules_profile(tools["word-document-server/unprotect_document"]).effect == Effect.CHANGE_PROTECTION
+
+
+def test_ollama_provider_parses_structured_output(monkeypatch, tmp_path):
+    import json as _json
+
+    import httpx
+
+    import toolgate.classify as c
+
+    monkeypatch.setattr(c, "CACHE", tmp_path / "cache.json")
+    sent = {}
+
+    def fake_post(url, json, timeout):
+        sent.update(url=url, body=json)
+        content = _json.dumps({"effect": "send", "door": "one_way", "reach": "external", "data": "internal",
+                               "arg_dependent": ["url"]})
+        return httpx.Response(200, json={"message": {"content": content}}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    p = c.llm_profile(tool(description="POST to a URL", params=("url",)), provider="ollama", model="m")
+    assert p.tier == Tier.STRICT and p.reason == "ollama:m"
+    assert sent["url"].endswith("/api/chat") and sent["body"]["format"]["properties"]["effect"]
+    # Second call comes from the cache, not the model.
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("not cached")))
+    assert c.llm_profile(tool(description="POST to a URL", params=("url",)), provider="ollama", model="m") == p
