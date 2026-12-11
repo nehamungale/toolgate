@@ -54,7 +54,7 @@ Code: [`src/toolgate/hnsw.py`](../src/toolgate/hnsw.py) (about 200 lines). Tests
 
 ## Your questions
 
-They are what an interviewer would ask.
+Answers are in [DECISIONS.md](../DECISIONS.md). They are what an interviewer would ask.
 
 1. Toolgate will have about 500 tools, and an approval memory that grows by
    every reviewed call. Where would you use HNSW, where a flat search, and at

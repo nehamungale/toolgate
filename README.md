@@ -14,14 +14,14 @@ doors run, one-way doors stop for a person.
 
 ## Status
 
-Built in short sessions. Each one ends with working code and a short note in
-`docs/`.
+Built in short sessions. Each one ends with working code, a short note in
+`docs/`, and the choices made in [DECISIONS.md](DECISIONS.md).
 
 | Session | What | Status |
 |---|---|---|
 | 1 | HNSW from scratch, benchmarked against exact search and hnswlib | done ([notes](docs/session-1-hnsw.md)) |
-| 2 | Tool catalogue, hybrid retrieval, retrieval eval on LiveMCPBench | next |
-| 3 | Risk ontology, classifier, hint-mismatch and poisoning checks | |
+| 2 | Tool catalogue, hybrid retrieval, retrieval eval on LiveMCPBench | done ([notes](docs/session-2-retrieval.md)) |
+| 3 | Risk ontology, classifier, hint-mismatch and poisoning checks | next |
 | 4 | LangGraph runtime: policy gate, approval interrupts, Postgres checkpointer | |
 | 5 | MCP proxy, tracing, audit log, Docker, CI eval gates, demo | |
 
@@ -29,4 +29,5 @@ Built in short sessions. Each one ends with working code and a short note in
 
     uv sync
     uv run pytest
-    uv run python scripts/bench_hnsw.py    # about 3 minutes
+    uv run python scripts/bench_hnsw.py       # about 3 minutes
+    uv run python scripts/eval_retrieval.py   # about 2 minutes; downloads a 67 MB model once

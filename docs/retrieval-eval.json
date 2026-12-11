@@ -1,0 +1,77 @@
+{
+  "setup": {
+    "tools": 525,
+    "tasks": 94,
+    "embed_model": "BAAI/bge-small-en-v1.5",
+    "step_k": 3
+  },
+  "task_query": {
+    "bm25": {
+      "recall@5": 0.3109169199594731,
+      "complete@5": 0.13829787234042554,
+      "recall@10": 0.36676798378926034,
+      "complete@10": 0.1702127659574468,
+      "recall@20": 0.48832320162107395,
+      "complete@20": 0.2553191489361702
+    },
+    "dense": {
+      "recall@5": 0.40754812563323195,
+      "complete@5": 0.19148936170212766,
+      "recall@10": 0.46476697061803446,
+      "complete@10": 0.23404255319148937,
+      "recall@20": 0.5649442755825734,
+      "complete@20": 0.32978723404255317
+    },
+    "hybrid": {
+      "recall@5": 0.3482522796352583,
+      "complete@5": 0.14893617021276595,
+      "recall@10": 0.49630192502532927,
+      "complete@10": 0.2765957446808511,
+      "recall@20": 0.60483789260385,
+      "complete@20": 0.3404255319148936
+    }
+  },
+  "step_queries": {
+    "bm25": {
+      "recall": 0.6488855116514691,
+      "complete": 0.44680851063829785,
+      "mean_tools_returned": 7.925531914893617
+    },
+    "dense": {
+      "recall": 0.6997720364741642,
+      "complete": 0.5425531914893617,
+      "mean_tools_returned": 7.702127659574468
+    },
+    "hybrid": {
+      "recall": 0.7044832826747721,
+      "complete": 0.5212765957446809,
+      "mean_tools_returned": 7.872340425531915
+    }
+  },
+  "hnsw_vs_exact": {
+    "queries": 361,
+    "M": 16,
+    "sweep": [
+      {
+        "ef_search": 10,
+        "recall@10_vs_exact": 0.9590027700831024,
+        "distance_calls_per_query": 176.25207756232686
+      },
+      {
+        "ef_search": 20,
+        "recall@10_vs_exact": 0.9897506925207756,
+        "distance_calls_per_query": 248.53185595567868
+      },
+      {
+        "ef_search": 40,
+        "recall@10_vs_exact": 0.9986149584487535,
+        "distance_calls_per_query": 356.66204986149586
+      },
+      {
+        "ef_search": 80,
+        "recall@10_vs_exact": 0.9997229916897507,
+        "distance_calls_per_query": 465.3656509695291
+      }
+    ]
+  }
+}
