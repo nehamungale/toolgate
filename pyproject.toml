@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Retrieve tools for agents, then gate every call by an ontology of risk."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["numpy>=2.0"]
+dependencies = [
+    "bm25s>=0.3.17",
+    "fastembed>=0.9.1",
+    "numpy>=2.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "hnswlib>=0.8", "matplotlib>=3.9"]
