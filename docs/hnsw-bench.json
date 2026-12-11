@@ -1,0 +1,186 @@
+{
+  "low intrinsic dimension (embedding-like)": {
+    "setup": {
+      "n": 10000,
+      "dim": 384,
+      "queries": 200,
+      "k": 10,
+      "M": 16,
+      "ef_construction": 200,
+      "m_sweep_n": 3000
+    },
+    "exact_ms_per_query_numpy": 0.17776514499999507,
+    "build_seconds": {
+      "ours": 40.68446496200002,
+      "hnswlib_1_thread": 1.370778506000022
+    },
+    "ef_sweep": [
+      {
+        "ef_search": 10,
+        "ours_recall": 0.9935,
+        "ours_ms": 0.22298508999995192,
+        "ours_distance_calls": 193.96,
+        "hnswlib_recall": 0.9535,
+        "hnswlib_ms": 0.024883455000122012
+      },
+      {
+        "ef_search": 20,
+        "ours_recall": 0.9995,
+        "ours_ms": 0.29862006000001884,
+        "ours_distance_calls": 240.525,
+        "hnswlib_recall": 0.992,
+        "hnswlib_ms": 0.03140345999980809
+      },
+      {
+        "ef_search": 40,
+        "ours_recall": 0.9995,
+        "ours_ms": 0.4312354850000588,
+        "ours_distance_calls": 290.37,
+        "hnswlib_recall": 0.9995,
+        "hnswlib_ms": 0.04840351000012788
+      },
+      {
+        "ef_search": 80,
+        "ours_recall": 0.9995,
+        "ours_ms": 0.6632461949999424,
+        "ours_distance_calls": 352.105,
+        "hnswlib_recall": 0.9995,
+        "hnswlib_ms": 0.0545903050002039
+      },
+      {
+        "ef_search": 160,
+        "ours_recall": 0.9995,
+        "ours_ms": 0.9410851600000569,
+        "ours_distance_calls": 472.035,
+        "hnswlib_recall": 0.9995,
+        "hnswlib_ms": 0.08451966499990249
+      },
+      {
+        "ef_search": 320,
+        "ours_recall": 0.9995,
+        "ours_ms": 2.104920905000256,
+        "ours_distance_calls": 1130.365,
+        "hnswlib_recall": 0.9995,
+        "hnswlib_ms": 0.16400276000013037
+      }
+    ],
+    "m_sweep": [
+      {
+        "M": 4,
+        "recall_at_ef40": 0.998,
+        "query_ms": 0.30196718500008046,
+        "build_s": 4.857816766999974
+      },
+      {
+        "M": 8,
+        "recall_at_ef40": 1.0,
+        "query_ms": 0.3428549950001525,
+        "build_s": 8.016865512000038
+      },
+      {
+        "M": 16,
+        "recall_at_ef40": 1.0,
+        "query_ms": 0.3278876050001145,
+        "build_s": 11.293922992999967
+      },
+      {
+        "M": 32,
+        "recall_at_ef40": 1.0,
+        "query_ms": 0.3794399750000821,
+        "build_s": 21.170604663000006
+      }
+    ]
+  },
+  "full-rank noise (hard case)": {
+    "setup": {
+      "n": 10000,
+      "dim": 384,
+      "queries": 200,
+      "k": 10,
+      "M": 16,
+      "ef_construction": 200,
+      "m_sweep_n": 3000
+    },
+    "exact_ms_per_query_numpy": 0.1651756149999528,
+    "build_seconds": {
+      "ours": 41.78265727599995,
+      "hnswlib_1_thread": 1.784806696999965
+    },
+    "ef_sweep": [
+      {
+        "ef_search": 10,
+        "ours_recall": 0.387,
+        "ours_ms": 0.23873439500022187,
+        "ours_distance_calls": 257.15,
+        "hnswlib_recall": 0.351,
+        "hnswlib_ms": 0.025451754999892273
+      },
+      {
+        "ef_search": 20,
+        "ours_recall": 0.4805,
+        "ours_ms": 0.33993265499987046,
+        "ours_distance_calls": 337.74,
+        "hnswlib_recall": 0.451,
+        "hnswlib_ms": 0.036892039999827375
+      },
+      {
+        "ef_search": 40,
+        "ours_recall": 0.6125,
+        "ours_ms": 0.525421885000128,
+        "ours_distance_calls": 463.75,
+        "hnswlib_recall": 0.5785,
+        "hnswlib_ms": 0.05169911499990576
+      },
+      {
+        "ef_search": 80,
+        "ours_recall": 0.7505,
+        "ours_ms": 0.9453043950000506,
+        "ours_distance_calls": 658.37,
+        "hnswlib_recall": 0.7615,
+        "hnswlib_ms": 0.12119898500003501
+      },
+      {
+        "ef_search": 160,
+        "ours_recall": 0.8725,
+        "ours_ms": 1.5285816249999584,
+        "ours_distance_calls": 979.0,
+        "hnswlib_recall": 0.8925,
+        "hnswlib_ms": 0.18218104999988327
+      },
+      {
+        "ef_search": 320,
+        "ours_recall": 0.948,
+        "ours_ms": 2.6625791699999013,
+        "ours_distance_calls": 1559.145,
+        "hnswlib_recall": 0.9735,
+        "hnswlib_ms": 0.3235737750000567
+      }
+    ],
+    "m_sweep": [
+      {
+        "M": 4,
+        "recall_at_ef40": 0.3505,
+        "query_ms": 0.4049890699999992,
+        "build_s": 4.740966403000016
+      },
+      {
+        "M": 8,
+        "recall_at_ef40": 0.7565,
+        "query_ms": 0.42749707500007617,
+        "build_s": 6.881946245999984
+      },
+      {
+        "M": 16,
+        "recall_at_ef40": 0.8265,
+        "query_ms": 0.48043530000001056,
+        "build_s": 11.84031072800002
+      },
+      {
+        "M": 32,
+        "recall_at_ef40": 0.887,
+        "query_ms": 0.5359234650001099,
+        "build_s": 22.542528947999983
+      }
+    ]
+  }
+}
