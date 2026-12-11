@@ -2,6 +2,15 @@
 
 Short records of choices made while building, and why. Newest first.
 
+## Session 4 (planned): tool identity over time
+
+- **Approvals are keyed to a hash of the tool's definition**: server/tool +
+  description + input schema + annotations. A changed definition voids the
+  approval and needs re-approval. This handles "rug pull" changes, where a
+  server swaps a tool's behaviour after it was approved.
+- **README states the ontological commitments** (server/tool identity,
+  independent axes, kind vs role, hints as claims).
+
 ## Session 3: risk ontology
 
 From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
