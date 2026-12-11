@@ -5,13 +5,24 @@ Short records of choices made while building, and why. Newest first.
 ## Session 2: tool retrieval
 
 **Q1. What if the agent writes bad step queries, and how to measure it?**
-_Your answer._
+A bad query misses the tool even when the search method is right, so query
+quality needs its own measurement against a golden set. LiveMCPBench gives one
+(annotated steps and gold tools). Run the eval twice: with the annotators'
+steps and with steps the agent writes itself. The gap is the loss from query
+writing, separate from the loss from search.
 
 **Q2. Which k when retrieved tools go into the prompt?**
-_Your answer._
+A fixed k is wrong because tasks need different numbers of tools (3 to 6
+here). Retrieving per step makes the total scale with the task: about 3 per
+step, with a cap on the total (around 10 to 15 tools) because every tool
+definition costs prompt tokens and too many choices lower accuracy.
 
 **Q3. Why do duplicate tool names matter for a risk gate?**
-_Your answer._
+The same name can carry different risk on different servers: `read_file` on a
+server that can reach secrets or private data is riskier than one in a
+sandbox. So risk is keyed on server/tool, never on the name alone. It is also
+an attack: a malicious server can register a tool with a trusted tool's name
+to intercept calls (tool shadowing).
 
 ## Session 1: vector search
 
