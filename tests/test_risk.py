@@ -135,6 +135,7 @@ def test_ollama_provider_parses_structured_output(monkeypatch, tmp_path):
     p = c.llm_profile(tool(description="POST to a URL", params=("url",)), provider="ollama", model="m")
     assert p.tier == Tier.STRICT and p.reason == "ollama:m"
     assert sent["url"].endswith("/api/chat") and sent["body"]["format"]["properties"]["effect"]
+    assert sent["body"]["think"] is True
     # Second call comes from the cache, not the model.
     monkeypatch.setattr(httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("not cached")))
     assert c.llm_profile(tool(description="POST to a URL", params=("url",)), provider="ollama", model="m") == p

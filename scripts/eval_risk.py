@@ -72,6 +72,7 @@ def main() -> None:
     p.add_argument("--llm", action="store_true")
     p.add_argument("--provider", choices=["anthropic", "ollama"], default="anthropic")
     p.add_argument("--model", default=None, help="defaults: claude-sonnet-5-5 / qwen3:14b")
+    p.add_argument("--no-think", action="store_true", help="ollama: turn off the model's thinking step")
     args = p.parse_args()
 
     tools = {t.id: t for t in load_tools()}
@@ -83,10 +84,12 @@ def main() -> None:
     if args.llm:
         if args.provider == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
             raise SystemExit("--llm with anthropic needs ANTHROPIC_API_KEY; or use --provider ollama")
-        name = f"llm {args.provider}:{args.model or DEFAULT_MODELS[args.provider]}"
+        model = args.model or DEFAULT_MODELS[args.provider]
+        think = not args.no_think
+        name = f"llm {args.provider}:{model}" + ("" if think else " (no thinking)")
         t0 = time.perf_counter()
-        out["llm"] = score(name, lambda t: llm_profile(t, args.provider, args.model), tools, labels)
-        out["llm"] |= {"provider": args.provider, "model": args.model or DEFAULT_MODELS[args.provider],
+        out["llm"] = score(name, lambda t: llm_profile(t, args.provider, args.model, think), tools, labels)
+        out["llm"] |= {"provider": args.provider, "model": model, "thinking": think,
                        "seconds": round(time.perf_counter() - t0, 1)}
 
     # Trusting MCP hints, on the labelled tools that declare any.
@@ -116,7 +119,10 @@ def main() -> None:
     for f in flagged:
         print("  ", f["id"], "::", f["excerpt"][:100])
 
-    (ROOT / "docs/risk-eval.json").write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    target = ROOT / "docs" / ("risk-eval.json" if not args.llm else
+                              f"risk-eval-{args.provider}-{model.replace(':', '-')}{'' if think else '-nothink'}.json")
+    target.write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    print("wrote", target.relative_to(ROOT))
 
 
 if __name__ == "__main__":
