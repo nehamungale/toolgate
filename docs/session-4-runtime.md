@@ -5,13 +5,14 @@ The ontology from session 3 now runs as a gate inside a LangGraph loop.
 ```
 plan -> retrieve -> gate --(AUTO/LOG, or pre-approved)--> execute -> plan
                         \--(APPROVE/STRICT)--> approve (interrupt) --yes--> execute
-                                                              \--no--> plan
+                                                              \--no--> fallback, skip, or stop
 ```
 
 - `src/toolgate/graph.py`: the graph. Planner, retriever and executor are injected. The demo uses a scripted planner, BM25 retrieval over the 525 real tools and a simulated executor; session 5 swaps in an LLM planner and real MCP servers.
 - `src/toolgate/policy.py`: one decision per call. Profile (human label, else the cascade: fast LLM pass, then rules on anything it rates AUTO/LOG, as decided after the held-out test) -> poisoning flag -> per-call argument checks -> secret values in arguments -> data flow. Each check can only raise the tier, except an argument that is understood and safe (a read-only command, an internal URL), which may lower it, but never below the flag's APPROVE.
-- `src/toolgate/dataflow.py`: what the session has touched. Private data plus outside content plus a call that sends out is the lethal trifecta: STRICT.
-- Approvals: "always allow" is stored against the tool's definition hash. If the server changes the description or schema, the next call asks again. STRICT calls can't be always-allowed.
+- `src/toolgate/dataflow.py`: what the session has touched. A private read leaves fingerprints (salted hashes of the distinctive tokens in the result, never the values). A call that sends out is checked against them: carrying private data asks (APPROVE), and with outside content also in the session it is the lethal trifecta (STRICT).
+- Approvals: "always allow" is stored against the tool's definition hash and covers the tool, not the situation. If the server changes the description or schema, or this call was raised by its arguments or the data flow, it asks again. STRICT calls can't be always-allowed.
+- A refused call: the plan's fallback runs if it has one; otherwise a step needed for the rest stops the run, and an optional one is skipped.
 - Checkpointer: Postgres when `TOOLGATE_POSTGRES_URL` is set, in memory otherwise. A test pauses at an approval, throws the graph away, and resumes from Postgres with a new one, which is what lets a person answer hours later. CI runs it against a Postgres service.
 
 ## What the demo shows
@@ -20,25 +21,28 @@ plan -> retrieve -> gate --(AUTO/LOG, or pre-approved)--> execute -> plan
 
 | Session | What happens |
 |---|---|
-| git status, read README | Runs without asking. README is not a secret, so the session isn't marked private. |
-| read `.env`, fetch a docs page, POST a summary | The fetch asks (APPROVE): after reading a secret, any external URL can carry it out. The POST is STRICT: lethal trifecta. Refused, so it never runs. |
-| open a login page, type into `#password` | STRICT: the selector points at a secret field. This is the tool every classifier missed on the held-out set; a per-call check catches it whatever the tool's label says. |
+| git status, read README | Runs without asking. |
+| read client notes, search the web twice | The first search runs without asking. The second puts an email address from the notes into the URL: STRICT (private data, outside content, and this call carries it). |
+| read `.env`, fetch a docs page that hides an instruction, POST the token | The fetch runs without asking. The POST carries the token: STRICT, refused. The plan's fallback (write a local summary) runs instead, after approval. |
+| open a login page, type into `#password` | STRICT: the selector points at a secret field. Refused, and the step is needed, so the run stops before it clicks submit. |
 
 ## Things learned
 
 - **The interrupt is the approval UI's contract.** `interrupt()` returns whatever the person answers on `Command(resume=...)`. The node re-runs from the top on resume, so everything before the `interrupt()` must be safe to repeat (here it only reads state).
 - **Keep state plain.** Decisions go into state as dicts, not objects, so any checkpointer can store them and a resumed run in another process can read them.
-- **A read can send data out.** A GET to an external URL after reading a secret can leak it in the query string. So the data-flow check treats an external URL as a way out, even for "read" tools.
-- **Label for the worst case, track for the actual case.** `filesystem/read_file` is labelled `data: secret` because it could read `~/.ssh`. For the data flow, a path we can read and know isn't secret (README.md) only brings in internal data. Otherwise every file read would taint the session.
+- **A read can send data out.** A GET to an external URL can leak data in the query string, so an external URL counts as a way out, even for "read" tools.
+- **The checkpoint is a copy of everything.** State is written to Postgres at every step, so it must not hold what was read. The flow keeps hashes, and the audit log withholds the content of private reads. A test checks the stored checkpoint. The arguments of a call waiting for approval are kept, because the person has to see them to decide.
+- **Tokens, not words.** Only distinctive tokens (with digits, symbols or mixed case: keys, ids, emails) are fingerprinted. Ordinary words would match every search.
+
+## Answers (n)
+
+1. **Friction after a private read:** not acceptable. Ask only when the outgoing call contains something from the private data. Built as fingerprint matching. Backstop: with outside content in the session too, a real send (POST, write to an outside service) still asks even without a match, because an injected instruction could have encoded the data. Paraphrased or encoded leaks don't match; that's the known limit.
+2. **Always-allow scoped by arguments:** too complicated. Simpler rule built instead: always-allow covers the tool as it is (its kind), never a call that its arguments or the session raised (its role). Same ontology split as the tiers, no extra settings.
+3. **After a refusal:** if the call is needed for the rest, stop. If the plan has an alternative, do that instead. Steps carry `required` (default true) and an optional `fallback`; optional steps without a fallback are skipped.
 
 ## Not done yet (session 5)
 
 - A real planner (LLM) choosing among retrieved tools, with per-step queries; and hybrid/HNSW retrieval in the loop (BM25 here, for speed and no downloads).
 - Real MCP calls through a proxy, tracing, and an audit log that outlives the run.
-- Taint is per tool, not per value: it doesn't know whether the secret actually went into the outgoing call.
-
-## Questions for n
-
-1. After any private read, every external URL asks first. A common agent task is "read my notes, then search the web", which will now ask every time. Is that friction acceptable, or should we only ask when the URL contains something from the private data (more precise, needs value tracking)?
-2. "Always allow" is per tool definition. Should it also be limited by arguments, such as "always allow fetch, but only for docs.example.com"?
-3. After a STRICT call is refused, the agent carries on with the next step. Should a refused STRICT call stop the whole run instead?
+- Matching is exact tokens: a summary, a translation or base64 of the secret won't match. An LLM planner that rewrites data needs the backstop above.
+- Who marks a step `required` or gives a `fallback`: the scripted planner does here. An LLM planner will need to say so in its plan.

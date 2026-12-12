@@ -2,7 +2,15 @@
 
 Short records of choices made while building, and why. Newest first.
 
-## Session 4: runtime (answers to the questions in docs/session-4-runtime.md go here)
+## Session 4: runtime
+
+- **Q1, asking after a private read:** only when the outgoing call contains
+  something from the private data (fingerprints of distinctive tokens, stored as
+  hashes). Backstop: a real send after private data and outside content still asks.
+- **Q2, always-allow by arguments:** too complicated. Always-allow covers the tool
+  (kind), never a call raised by its arguments or the data flow (role).
+- **Q3, after a refusal:** stop if the step is needed for the rest; run the plan's
+  alternative if it has one; skip an optional step.
 
 ## Session 4 plan: tool identity over time
 

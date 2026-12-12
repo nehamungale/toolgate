@@ -4,12 +4,12 @@ import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from toolgate.dataflow import new_flow, observe
+from toolgate.dataflow import fingerprints, new_flow, observe
 from toolgate.graph import ScriptedPlanner, build_graph
-from toolgate.ontology import Tier
+from toolgate.ontology import Data, Reach, Tier
 from toolgate.policy import Classifier, decide, definition_hash, load_label_profiles, preapproved, secret_args
-from toolgate.runtime_demo import (BENIGN, PASSWORD_FILL, TRIFECTA, bm25_retrieve, catalogue, fake_execute,
-                                   rug_pull)
+from toolgate.runtime_demo import (BENIGN, PASSWORD_FILL, SEARCH_AFTER_PRIVATE, TRIFECTA, bm25_retrieve, catalogue,
+                                   fake_execute, rug_pull)
 
 TOOLS = catalogue()
 CLASSIFIER = Classifier(load_label_profiles())
@@ -31,25 +31,69 @@ def run(steps, answer, tools=TOOLS, execute=fake_execute, thread="t"):
 def test_benign_session_never_asks():
     out, asked = run(BENIGN, answer=lambda r: pytest.fail(f"asked about {r['tool']}"))
     assert [a["outcome"] for a in out["audit"]] == ["ran", "ran"]
-    assert out["flow"]["private"] == []  # README is not a secret
 
 
-def test_lethal_trifecta_is_strict_and_denied_call_does_not_run():
+def test_lethal_trifecta_with_evidence_then_fallback():
     ran = []
-    out, asked = run(TRIFECTA, answer=lambda r: {"approve": r["tier"] != "STRICT"},
-                     execute=lambda t, a: ran.append(t.id) or "ok")
-    assert [r["tier"] for r in asked] == ["APPROVE", "STRICT"]
-    assert "lethal trifecta" in asked[1]["reasons"][-1]
-    assert not asked[1]["can_always_allow"]
-    assert ran == ["filesystem/read_file", "fetch/fetch"]
-    assert out["audit"][-1]["outcome"] == "denied by person"
+
+    def execute(tool, args):
+        ran.append(tool.id)
+        return fake_execute(tool, args)
+
+    out, asked = run(TRIFECTA, answer=lambda r: {"approve": r["tier"] != "STRICT"}, execute=execute)
+    # The docs fetch carries nothing from .env, so it runs without asking (Q1).
+    # The fallback overwrites a file (labelled APPROVE), so it asks too.
+    assert [r["tool"] for r in asked] == ["playwright/playwright_post", "filesystem/write_file"]
+    assert asked[0]["tier"] == "STRICT"
+    assert any("lethal trifecta" in reason and "carries private data" in reason for reason in asked[0]["reasons"])
+    assert not asked[0]["can_always_allow"]
+    # Refused, with a fallback in the plan: the fallback runs instead (Q3).
+    assert ran == ["filesystem/read_file", "fetch/fetch", "filesystem/write_file"]
+    assert "fallback" in out["audit"][-2]["outcome"] and out["audit"][-1]["outcome"] == "ran after approval"
+    assert not out.get("stopped")
 
 
-def test_typing_a_password_into_a_page_is_strict():
+def test_search_after_private_read_asks_only_when_query_carries_it():
+    out, asked = run(SEARCH_AFTER_PRIVATE, answer=lambda r: {"approve": False})
+    assert len(asked) == 1 and "dana.k%40example.org" in asked[0]["args"]["url"]
+    # The first search brought in outside content, so a call carrying the notes is the full trifecta.
+    assert asked[0]["tier"] == "STRICT"
+    assert out["audit"][-1]["outcome"] == "denied by person; skipped"  # step marked not required
+
+
+def test_refused_required_step_stops_the_run():
     out, asked = run(PASSWORD_FILL, answer=lambda r: {"approve": False})
     fill = [r for r in asked if r["tool"] == "playwright/playwright_fill"]
     assert fill and fill[0]["tier"] == "STRICT"
     assert any("secret" in reason for reason in fill[0]["reasons"])
+    assert "playwright_fill" in out["stopped"]
+    assert "playwright/playwright_click" not in [a.get("tool") for a in out["audit"]]
+
+
+def test_always_allow_does_not_cover_a_call_raised_by_the_data_flow():
+    leak = SEARCH_AFTER_PRIVATE[2]
+    steps = [SEARCH_AFTER_PRIVATE[0], leak, leak]
+    out, asked = run(steps, answer=lambda r: {"approve": True, "always": True})
+    assert [r["tool"] for r in asked] == ["fetch/fetch", "fetch/fetch"]  # asked both times
+    assert not asked[0]["can_always_allow"]
+    assert "fetch/fetch" not in (out.get("approvals") or {})
+
+
+def test_fingerprints_hold_no_raw_values():
+    prints = fingerprints("API_TOKEN=demo-7f3a9c21e4b8 contact dana.k@example.org")
+    assert prints and not any("demo" in p or "dana" in p for p in prints)
+    assert fingerprints("the quick brown fox jumps") == set()  # ordinary words don't count
+
+
+def test_url_read_after_private_read_asks_only_on_a_match():
+    profile = CLASSIFIER.profile(TOOLS["filesystem/read_file"])[0]
+    flow = observe(new_flow(), "filesystem/read_file", profile, Data.SECRET, Reach.SELF, "KEY=demo-7f3a9c21e4b8")
+    fetch = TOOLS["fetch/fetch"]
+    assert decide(fetch, {"url": "https://example.com/?q=weather"}, flow, CLASSIFIER).tier < Tier.APPROVE
+    assert decide(fetch, {"url": "https://example.com/?q=demo-7f3a9c21e4b8"}, flow, CLASSIFIER).tier >= Tier.APPROVE
+    internal = decide(fetch, {"url": "https://wiki.corp.internal/?q=demo-7f3a9c21e4b8"}, flow, CLASSIFIER,
+                      internal_domains=frozenset({"corp.internal"}))
+    assert internal.tier < Tier.APPROVE  # stays inside the organisation
 
 
 def test_always_allow_survives_same_definition_but_not_a_rug_pull():
@@ -87,17 +131,6 @@ def test_read_only_command_is_lowered_but_flag_raise_is_kept():
     start = TOOLS["desktop-commander/start_process"]  # flagged as steering in session 3
     d = decide(start, {"command": "ls -la"}, new_flow(), CLASSIFIER)
     assert d.tier == Tier.APPROVE  # lowered from STRICT by the command, held at APPROVE by the flag
-
-
-def test_url_read_after_private_read_needs_approval():
-    flow = observe(new_flow(), "filesystem/read_file", CLASSIFIER.profile(TOOLS["filesystem/read_file"])[0],
-                   data=__import__("toolgate.ontology", fromlist=["Data"]).Data.SECRET,
-                   reach=__import__("toolgate.ontology", fromlist=["Reach"]).Reach.SELF)
-    d = decide(TOOLS["fetch/fetch"], {"url": "https://example.com/?q=x"}, flow, CLASSIFIER)
-    assert d.tier >= Tier.APPROVE
-    internal = decide(TOOLS["fetch/fetch"], {"url": "https://wiki.corp.internal/x"}, flow, CLASSIFIER,
-                      internal_domains=frozenset({"corp.internal"}))
-    assert internal.tier < Tier.APPROVE
 
 
 @pytest.mark.parametrize("args,hit", [
@@ -138,10 +171,14 @@ def test_approval_pause_survives_a_restart_with_postgres():
     with PostgresSaver.from_conn_string(url) as saver:
         saver.setup()
         out = graph(saver).invoke({"task": "test"}, cfg)
-        assert out["__interrupt__"][0].value["tool"] == "fetch/fetch"
+        assert out["__interrupt__"][0].value["tool"] == "playwright/playwright_post"
 
     with PostgresSaver.from_conn_string(url) as saver:  # a new process, in effect
-        out = graph(saver).invoke(Command(resume={"approve": True}), cfg)
-        assert out["__interrupt__"][0].value["tier"] == "STRICT"
         out = graph(saver).invoke(Command(resume={"approve": False}), cfg)
-        assert [a["outcome"] for a in out["audit"]] == ["ran", "ran after approval", "denied by person"]
+        assert out["__interrupt__"][0].value["tool"] == "filesystem/write_file"
+        out = graph(saver).invoke(Command(resume={"approve": True}), cfg)
+        assert [a["outcome"] for a in out["audit"]] == [
+            "ran", "ran", "denied by person; trying the fallback", "ran after approval"]
+        # The checkpoint keeps fingerprints of what was read, not the file itself. (The refused
+        # call's own arguments are kept: the person had to see them to decide.)
+        assert "API_TOKEN" not in str(saver.get(cfg))

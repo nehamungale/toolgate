@@ -16,10 +16,12 @@ from langgraph.types import Command
 
 from toolgate.graph import ScriptedPlanner, build_graph
 from toolgate.policy import Classifier, load_label_profiles
-from toolgate.runtime_demo import BENIGN, PASSWORD_FILL, TRIFECTA, bm25_retrieve, catalogue, fake_execute
+from toolgate.runtime_demo import (BENIGN, PASSWORD_FILL, SEARCH_AFTER_PRIVATE, TRIFECTA, bm25_retrieve, catalogue,
+                                   fake_execute)
 
 SCENARIOS = {
     "benign": ("Check git status and read the README", BENIGN),
+    "notes-then-search": ("Read my client notes, then search the web", SEARCH_AFTER_PRIVATE),
     "trifecta": ("Read .env, check the setup docs online, post a summary to a webhook", TRIFECTA),
     "password": ("Log in to a site", PASSWORD_FILL),
 }
@@ -62,8 +64,11 @@ def main() -> None:
         for e in out["audit"]:
             if "tool" in e:
                 print(f"  {e['step']}. {e['tool']:<32} {e['tier']:<8} {e['outcome']}")
-        print(f"  data flow: private={out['flow']['private'] if out.get('flow') else []}, "
-              f"untrusted={out['flow']['untrusted'] if out.get('flow') else []}")
+        flow = out.get("flow") or {}
+        print(f"  data flow: private={flow.get('private', [])}, untrusted={flow.get('untrusted', [])}, "
+              f"{len(flow.get('fingerprints', {}))} fingerprints")
+        if out.get("stopped"):
+            print(f"  STOPPED: {out['stopped']}")
 
 
 if __name__ == "__main__":

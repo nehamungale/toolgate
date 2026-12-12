@@ -25,7 +25,7 @@ from typing import Callable
 
 import yaml
 
-from toolgate.calls import check_call, check_path
+from toolgate.calls import check_call
 from toolgate.catalog import Tool
 from toolgate.classify import gate_tier, poisoning_flags, rules_profile
 from toolgate.dataflow import Flow, flow_check
@@ -40,9 +40,6 @@ SECRET_VALUE = re.compile(
     r"AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}"
     r"|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:\d[ -]?){13,19}\b"
 )
-
-
-PATH_ARGS = ("path", "file_path", "filepath", "source", "paths")
 
 
 def definition_hash(tool: Tool) -> str:
@@ -104,6 +101,7 @@ class Decision:
     data: Data
     reach: Reach
     profile: Profile
+    tool_tier: Tier = Tier.AUTO  # the tier this tool gets before its arguments and the session are looked at
 
     @property
     def needs_person(self) -> bool:
@@ -128,11 +126,6 @@ def decide(tool: Tool, args: dict, flow: Flow, classifier: Classifier,
 
     secrets = secret_args(args)
     data = check.data
-    # A file tool is labelled for its worst case (it could read ~/.ssh). For data flow,
-    # a path we can read and know is not a secret brings in internal data only.
-    paths = [str(args[a]) for a in profile.arg_dependent if a in PATH_ARGS and args.get(a)]
-    if data == Data.SECRET and paths and all(check_path(p) != Data.SECRET for p in paths):
-        data = Data.INTERNAL
     if secrets:
         tier, data = Tier.STRICT, Data.SECRET
         reasons += secrets
@@ -141,11 +134,17 @@ def decide(tool: Tool, args: dict, flow: Flow, classifier: Classifier,
     if flow_tier > tier:
         tier = flow_tier
     reasons += flow_reasons
-    return Decision(tool.id, tier, reasons, warnings, definition_hash(tool), source, data, check.reach, profile)
+    return Decision(tool.id, tier, reasons, warnings, definition_hash(tool), source, data, check.reach, profile, tool_tier)
 
 
 def preapproved(decision: Decision, approvals: dict[str, str]) -> tuple[bool, str | None]:
-    """An 'always allow' approval covers APPROVE calls of the same tool definition, never STRICT ones."""
+    """An "always allow" covers the tool, not the situation (session 4, Q2).
+
+    It applies only while the tool's definition is unchanged, and only to calls
+    whose tier comes from the tool itself. A call raised by its arguments or by
+    what the session has read (a secret path, private data in a URL) asks again.
+    STRICT is never pre-approved.
+    """
     held = approvals.get(decision.tool_id)
     if held is None:
         return False, None
@@ -153,4 +152,6 @@ def preapproved(decision: Decision, approvals: dict[str, str]) -> tuple[bool, st
         return False, "the tool's definition changed since you approved it; asking again"
     if decision.tier >= Tier.STRICT:
         return False, None
+    if decision.tier > decision.tool_tier:
+        return False, "always-allow covers this tool, but this call was raised by its arguments or the data flow"
     return True, None

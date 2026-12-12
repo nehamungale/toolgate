@@ -2,7 +2,7 @@
 
     plan -> retrieve -> gate --(AUTO/LOG, or pre-approved)--> execute -> plan
                             \\--(APPROVE/STRICT)--> approve (interrupt) --yes--> execute
-                                                                  \\--no--> plan
+                                                                  \\--no--> fallback, skip, or stop
 
 The graph pauses at `approve` with an interrupt; the state is saved by the
 checkpointer, and the run resumes when a person answers, even from another
@@ -30,6 +30,8 @@ class Step(TypedDict, total=False):
     query: str   # what the agent needs next, in words: used for retrieval
     tool: str    # a scripted planner may name the tool it expects
     args: dict
+    required: bool    # if refused and there's no fallback, stop the run (default True)
+    fallback: "Step"  # what to do instead if a person refuses this call
 
 
 class State(TypedDict, total=False):
@@ -43,6 +45,7 @@ class State(TypedDict, total=False):
     flow: Flow
     approvals: dict[str, str]             # tool id -> definition hash approved with "always"
     audit: Annotated[list[dict], operator.add]
+    stopped: str                          # why the run stopped early, if it did
 
 
 class Planner(Protocol):
@@ -85,7 +88,7 @@ def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[st
 
     def plan(state: State) -> dict:
         if state.get("step", 0) >= max_steps:
-            return {"current": None}
+            return {"current": None, "stopped": f"reached max_steps={max_steps}"}
         return {"current": planner.next_step(state)}
 
     def retrieve_node(state: State) -> dict:
@@ -106,6 +109,7 @@ def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[st
         return {"decision": {"tier": d.tier.name, "reasons": reasons, "warnings": d.warnings,
                              "hash": d.definition_hash, "source": d.profile_source, "data": d.data.value,
                              "reach": d.reach.value, "profile": d.profile.model_dump(mode="json"),
+                             "tool_tier": d.tool_tier.name,
                              "preapproved": ok}}
 
     def route_gate(state: State) -> str:
@@ -116,30 +120,40 @@ def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[st
         d = state["decision"]
         answer = interrupt({"tool": state["tool_id"], "args": state["args"], "tier": d["tier"],
                             "reasons": d["reasons"], "warnings": d["warnings"],
-                            "can_always_allow": d["tier"] == "APPROVE"})
+                            "can_always_allow": _can_always_allow(d)})
         answer = answer if isinstance(answer, dict) else {"approve": bool(answer)}
         if not answer.get("approve"):
-            return {"decision": {**d, "outcome": "denied"},
-                    "step": state.get("step", 0) + 1,
-                    "audit": [_entry(state, "denied by person")]}
+            # Session 4, Q3: if the plan has an alternative, do that instead; if this
+            # call is needed for the rest, stop; otherwise skip it and carry on.
+            step = state["current"]
+            if step.get("fallback"):
+                return {"decision": {**d, "outcome": "denied: fallback"}, "current": step["fallback"],
+                        "audit": [_entry(state, "denied by person; trying the fallback")]}
+            if step.get("required", True):
+                return {"decision": {**d, "outcome": "denied: stop"},
+                        "stopped": f"{state['tool_id']} was refused and the rest of the task needs it",
+                        "audit": [_entry(state, "denied by person; run stopped")]}
+            return {"decision": {**d, "outcome": "denied: skip"}, "step": state.get("step", 0) + 1,
+                    "audit": [_entry(state, "denied by person; skipped")]}
         update: dict = {"decision": {**d, "outcome": "approved"}}
-        if answer.get("always") and d["tier"] == "APPROVE":
+        if answer.get("always") and _can_always_allow(d):
             update["approvals"] = {**(state.get("approvals") or {}), state["tool_id"]: d["hash"]}
         return update
 
     def route_approve(state: State) -> str:
-        return "plan" if state["decision"].get("outcome") == "denied" else "execute"
+        return {"denied: fallback": "retrieve", "denied: stop": END,
+                "denied: skip": "plan"}.get(state["decision"].get("outcome"), "execute")
 
     def execute_node(state: State) -> dict:
         d = state["decision"]
         tool = tools[state["tool_id"]]
         result = execute(tool, state["args"])
         flow = observe(state.get("flow") or new_flow(), tool.id, Profile(**d["profile"]),
-                       Data(d["data"]), Reach(d["reach"]))
+                       Data(d["data"]), Reach(d["reach"]), result)
         how = ("ran after approval" if d.get("outcome") == "approved"
                else "ran (pre-approved)" if d["preapproved"] else "ran")
         return {"flow": flow, "step": state.get("step", 0) + 1,
-                "audit": [_entry(state, how) | {"result": result[:200]}]}
+                "audit": [_entry(state, how) | {"result": _loggable(result, Data(d["data"]))}]}
 
     g = StateGraph(State)
     g.add_node("plan", plan)
@@ -151,9 +165,21 @@ def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[st
     g.add_conditional_edges("plan", lambda s: "retrieve" if s.get("current") else END, ["retrieve", END])
     g.add_edge("retrieve", "gate")
     g.add_conditional_edges("gate", route_gate, ["execute", "approve"])
-    g.add_conditional_edges("approve", route_approve, ["execute", "plan"])
+    g.add_conditional_edges("approve", route_approve, ["execute", "plan", "retrieve", END])
     g.add_edge("execute", "plan")
     return g.compile(checkpointer=checkpointer if checkpointer is not None else make_checkpointer())
+
+
+def _loggable(result: str, data: Data) -> str:
+    """The audit log (and the checkpoint) never keeps the content of a private read."""
+    if data in (Data.PERSONAL, Data.SECRET):
+        return f"(withheld: {len(result)} characters of {data.value} data)"
+    return result[:200]
+
+
+def _can_always_allow(d: dict) -> bool:
+    """Only an APPROVE that comes from the tool itself, not from this call's arguments or the data flow."""
+    return d["tier"] == "APPROVE" and d.get("tool_tier") == "APPROVE"
 
 
 def _entry(state: State, outcome: str) -> dict:
