@@ -66,6 +66,22 @@ def fingerprints(text: str) -> set[str]:
     return {_hash(t) for t in TOKEN.findall(text) if _distinctive(t)}
 
 
+def redact(args: dict, flow: Flow) -> dict:
+    """Arguments with any token from private data replaced, for logs that outlive the run."""
+    held = flow.get("fingerprints", {})
+
+    def clean(v):
+        if isinstance(v, str):
+            return TOKEN.sub(lambda m: "[private]" if _distinctive(m.group()) and _hash(m.group()) in held
+                             else m.group(), v)
+        if isinstance(v, dict):
+            return {k: clean(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [clean(x) for x in v]
+        return v
+    return {k: clean(v) for k, v in args.items()}
+
+
 def _outgoing_text(args: dict) -> str:
     raw = json.dumps(args, ensure_ascii=False)
     return raw + " " + unquote_plus(raw)

@@ -14,16 +14,19 @@ from __future__ import annotations
 
 import operator
 import os
-from typing import Annotated, Callable, Protocol, TypedDict
+from typing import TYPE_CHECKING, Annotated, Callable, Protocol, TypedDict
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from toolgate.catalog import Tool
-from toolgate.dataflow import Flow, new_flow, observe
+
+if TYPE_CHECKING:
+    from toolgate.mcp_backend import Backend
+from toolgate.dataflow import Flow, new_flow, observe, redact
 from toolgate.ontology import Data, Profile, Reach, Tier
-from toolgate.policy import Classifier, decide, default_classifier, preapproved
+from toolgate.policy import SECRET_FIELD, Classifier, decide, default_classifier, preapproved, secret_args
 
 
 class Step(TypedDict, total=False):
@@ -81,7 +84,7 @@ def make_checkpointer():
     return saver
 
 
-def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[str], list[str]],
+def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: Callable[[str], list[str]],
                 execute: Callable[[Tool, dict], str], classifier: Classifier | None = None,
                 internal_domains: frozenset[str] = frozenset(), max_steps: int = 20, checkpointer=None):
     classifier = classifier or default_classifier()
@@ -102,6 +105,8 @@ def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[st
         return {"candidates": candidates, "tool_id": tool_id, "args": args, "audit": notes}
 
     def gate(state: State) -> dict:
+        if hasattr(tools, "refresh"):
+            tools.refresh()  # live servers: check the definition as it is now, not as first listed
         tool = tools[state["tool_id"]]
         d = decide(tool, state["args"], state.get("flow") or new_flow(), classifier, internal_domains)
         ok, note = preapproved(d, state.get("approvals") or {})
@@ -184,5 +189,8 @@ def _can_always_allow(d: dict) -> bool:
 
 def _entry(state: State, outcome: str) -> dict:
     d = state["decision"]
-    return {"step": state.get("step", 0), "tool": state["tool_id"], "args": state["args"], "tier": d["tier"],
+    args = redact(state["args"], state.get("flow") or new_flow())
+    if secret_args(args):
+        args = {k: ("[secret]" if SECRET_FIELD.search(k) or k == "value" else v) for k, v in args.items()}
+    return {"step": state.get("step", 0), "tool": state["tool_id"], "args": args, "tier": d["tier"],
             "reasons": d["reasons"], "warnings": d["warnings"], "outcome": outcome}

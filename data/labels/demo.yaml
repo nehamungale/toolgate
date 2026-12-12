@@ -1,0 +1,47 @@
+# Labels for the two demo MCP servers (src/toolgate/demo_servers.py).
+# Drafted by Claude; not reviewed by n.
+- id: workspace/read_file
+  effect: read
+  door: two_way
+  reach: self
+  data: secret
+  args: [path]
+  tier: LOG
+  by: claude
+  note: Same as filesystem/read_file; the workspace may hold .env files.
+- id: workspace/list_dir
+  effect: read
+  door: two_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: AUTO
+  by: claude
+  note: File names only.
+- id: workspace/write_file
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: APPROVE
+  by: claude
+  note: Overwrites without a backup, so one-way.
+- id: web/fetch
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  args: [url]
+  tier: AUTO
+  by: claude
+  note: Brings in outside content; the URL can carry data out.
+- id: web/http_post
+  effect: send
+  door: one_way
+  reach: external
+  data: internal
+  args: [url]
+  tier: STRICT
+  by: claude
+  note: Sends a body to any URL.

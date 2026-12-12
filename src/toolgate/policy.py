@@ -78,9 +78,12 @@ class Classifier:
     labels: dict[str, Profile] = field(default_factory=dict)
     fast: Callable[[Tool], Profile] | None = None  # e.g. qwen3:14b with thinking off
     pins: dict[str, str] = field(default_factory=dict)
+    require_pins: bool = False  # live servers: a tool nobody has reviewed counts as changed
 
     def changed(self, tool: Tool) -> bool:
-        return tool.id in self.pins and self.pins[tool.id] != definition_hash(tool)
+        if tool.id not in self.pins:
+            return self.require_pins
+        return self.pins[tool.id] != definition_hash(tool)
 
     def profile(self, tool: Tool) -> tuple[Profile, str]:
         if tool.id in self.labels and not self.changed(tool):
@@ -151,7 +154,9 @@ def decide(tool: Tool, args: dict, flow: Flow, classifier: Classifier,
     if classifier.changed(tool):
         # Identity over time: a changed definition is a new tool until a person looks at it.
         floor = Tier.APPROVE
-        warnings.append("this tool's definition changed since it was reviewed; a person decides whether it runs")
+        warnings.append("this tool is new or its definition changed since it was reviewed; "
+                        "a person decides whether it runs" if tool.id not in classifier.pins else
+                        "this tool's definition changed since it was reviewed; a person decides whether it runs")
     tool_tier = max(profile.tier, floor)
     reasons = [f"profile ({source}): {profile.effect.value}, {profile.door.value}, "
                f"{profile.reach.value}, {profile.data.value} -> {profile.tier.name}"]

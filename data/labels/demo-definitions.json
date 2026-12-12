@@ -1,0 +1,7 @@
+{
+ "web/fetch": "df25592a2eda3425",
+ "web/http_post": "e0f716a758a552da",
+ "workspace/list_dir": "1d1beb77fb77dd51",
+ "workspace/read_file": "84c99c70b9ec8e61",
+ "workspace/write_file": "ab642036f12a6459"
+}
