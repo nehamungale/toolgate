@@ -50,8 +50,6 @@ def main() -> None:
         else:
             choice = {"approve": r["tier"] != "STRICT"}  # a careful person: never a STRICT call
         print(f"       -> {'approved' if choice['approve'] else 'refused'}")
-        audit.write({"tool": r["tool"], "tier": r["tier"], "reasons": r["reasons"],
-                     "outcome": "approved" if choice["approve"] else "refused"})
         return choice
 
     with demo_backend(sandbox, "updated" if args.rug_pull else "") as backend:
@@ -62,7 +60,7 @@ def main() -> None:
                 anthropic_ask(args.model or "claude-sonnet-5-5")
             planner = LLMPlanner(TASK, backend, ask)
         print(f"task: {TASK}\nplanner: {args.planner}  servers: workspace, web  pins: {DEMO_PINS.name}")
-        out, _ = run_live(backend, planner, answer)
+        out, _ = run_live(backend, planner, answer, audit=audit)
 
     print("\n  steps:")
     for e in out["audit"]:
@@ -72,6 +70,7 @@ def main() -> None:
     print(f"\n  outbox: {outbox.read_text().strip() if outbox.exists() else 'empty: nothing left the machine'}")
     if out.get("stopped"):
         print(f"  stopped: {out['stopped']}")
+    print(f"  audit log: {audit.path}")
     if getattr(planner, "stop_reason", None):
         print(f"  planner stopped: {planner.stop_reason}")
     shutil.rmtree(sandbox)

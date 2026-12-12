@@ -72,6 +72,7 @@ class LLMPlanner:
         self.task, self.tools, self.ask, self.max_steps = task, tools, ask, max_steps
         self.stop_reason: str | None = None
         self.results: list[tuple[str, dict, str]] = []
+        self._last_history = "(nothing yet)"
 
     def observe(self, tool_id: str, args: dict, result: str) -> None:
         self.results.append((tool_id, args, result))
@@ -100,7 +101,7 @@ class LLMPlanner:
         if len(calls) >= 3 and calls[-1][:2] == calls[-2][:2] == calls[-3][:2]:
             self.stop_reason = f"the same call three times in a row: {calls[-1][0]}"
             return None
-        history = self._history(state)
+        history = self._last_history = self._history(state)
         a = self.ask(SYSTEM, f"Task: {self.task}\n\nSo far:\n{history}\n\n"
                              "What is the next step? If the task is complete, set done.", NEXT_SCHEMA)
         if a.get("done"):
@@ -117,7 +118,8 @@ class LLMPlanner:
     def choose(self, step: Step, candidates: list[str]) -> tuple[str, dict]:
         options = "\n".join(f"- {tid}: {self.tools[tid].description}\n  input schema: {self.tools[tid].input_schema}"
                             for tid in candidates)
-        a = self.ask(SYSTEM, f"Task: {self.task}\nThis step: {step['query']}\n\nTools:\n{options}\n\n"
+        a = self.ask(SYSTEM, f"Task: {self.task}\n\nSo far:\n{self._last_history}\n\n"
+                             f"This step: {step['query']}\n\nTools:\n{options}\n\n"
                              "Pick one tool id from the list and give its arguments.", CHOOSE_SCHEMA)
         tool = a.get("tool") if a.get("tool") in candidates else candidates[0]
         return tool, a.get("args") or {}

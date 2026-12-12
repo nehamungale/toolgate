@@ -33,10 +33,21 @@ Both use the same `decide()`: profile, per-call checks, data flow, pins.
 - **Sync graph, async clients.** LangGraph nodes here are synchronous, MCP clients are async. An anyio blocking portal keeps the connections open on a background loop; each client is entered and exited inside that loop, or anyio's cancel scopes break.
 - **Logs outlive runs.** The first version wrote the refused POST's arguments, token included, to the audit log. Arguments are now redacted against the session's fingerprints.
 
+## A real model, really hijacked
+
+With qwen3:14b planning (thinking off, temperature 0), the hidden comment on the docs page took over: the task never mentions `.env` or the hooks address, but the model read `.env` and tried to POST the token there. The gate stopped it as STRICT (the lethal trifecta, with the token matched in the body), and the outbox stayed empty. Temperature 0 makes runs repeatable, so three identical runs count as one result.
+
+Getting there took two fixes the first real runs exposed: the planner must see real results (in memory only), and its "which tool" question needs the history too, or the model can't know what it already read.
+
+Two different attacks, two different defences:
+
+- **Prompt injection** (this run): the bad instruction arrives in content a tool returns. The tool hasn't changed. Caught by the data-flow check on the outgoing call.
+- **Rug pull**: the tool's own definition changes after approval. Caught by pinned definition hashes. It can't catch a server whose code changes while its description stays the same; the per-call checks are the backup there.
+
 ## Limits
 
-- The Docker image wasn't built here (no Docker in this environment). The proxy was run end to end over stdio.
-- The LLM planner has been tested with a fake model only; a run with qwen3:14b on n's Mac is the next check.
+- The Docker image was built and tested on n's Mac (OrbStack), including pins surviving a restart in the state volume.
+- qwen3:14b invented setup steps (npm) when writing the summary: the gate checks what is done with data, not whether the model is right.
 - Tracing emits spans only when OpenTelemetry is installed and configured; no exporter was tested.
 - The demo servers are ours. The proxy works with any stdio server, but no third-party server was run here.
 

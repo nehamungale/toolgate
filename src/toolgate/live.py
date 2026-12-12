@@ -9,6 +9,7 @@ from typing import Callable
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
+from toolgate.audit import AuditLog
 from toolgate.graph import Planner, build_graph
 from toolgate.mcp_backend import Backend, stdio
 from toolgate.policy import Classifier, load_label_profiles, load_pins
@@ -48,7 +49,7 @@ def live_retriever(backend: Backend, k: int = 5, show_all_below: int = 12) -> Ca
 
 
 def run_live(backend: Backend, planner: Planner, answer: Callable[[dict], dict], classifier: Classifier | None = None,
-             thread: str = "live", checkpointer=None, reviews: Reviews | None = None):
+             thread: str = "live", checkpointer=None, reviews: Reviews | None = None, audit: AuditLog | None = None):
     """Run a session against live servers; `answer` plays the person at each approval."""
     classifier = classifier or Classifier(load_label_profiles(("data/labels/demo.yaml",)), pins=load_pins(DEMO_PINS),
                                           require_pins=True)
@@ -63,4 +64,7 @@ def run_live(backend: Backend, planner: Planner, answer: Callable[[dict], dict],
         request = out["__interrupt__"][0].value
         asked.append(request)
         out = graph.invoke(Command(resume=answer(request)), cfg)
+    if audit is not None:  # every decision, asked or not; arguments redacted, private results withheld
+        for entry in out.get("audit", []):
+            audit.write(entry)
     return out, asked

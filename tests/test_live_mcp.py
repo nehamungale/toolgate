@@ -92,3 +92,17 @@ def test_rug_pull_prompt_shows_what_changed_and_stays_flagged_after_pin(sandbox,
     assert "+" in asked[0]["change"] and ".env" in asked[0]["change"]  # the poison is in the diff
     # Pinned now, but the description still asks for .env: the steering flag keeps it at APPROVE.
     assert len(asked) == 2 and asked[1]["tier"] == "APPROVE" and not asked[1]["can_pin"]
+
+
+def test_audit_log_has_every_decision(sandbox, tmp_path):
+    from toolgate.audit import AuditLog
+
+    pins = tmp_path / "pins.json"
+    log = AuditLog(tmp_path / "audit.jsonl")
+    with demo_backend(sandbox) as backend:
+        pin(backend.tools, pins)
+        run_live(backend, ScriptedPlanner(LIVE_TRIFECTA), lambda r: {"approve": r["tier"] != "STRICT"},
+                 classifier(pins), audit=log)
+    lines = (tmp_path / "audit.jsonl").read_text().splitlines()
+    assert len(lines) == 4  # read, fetch, refused POST, fallback
+    assert "demo-7f3a9c21e4b8" not in "".join(lines)

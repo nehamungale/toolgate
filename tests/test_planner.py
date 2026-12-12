@@ -73,3 +73,19 @@ def test_planner_sees_real_results_but_the_audit_does_not():
     audit = [{"tool": "workspace/read_file", "args": {"path": ".env"}, "outcome": "ran",
               "result": "(withheld: 27 characters of secret data)"}]
     assert "demo-7f3a9c21e4b8" in planner._history({"audit": audit})
+
+
+def test_choose_sees_what_has_happened():
+    seen = []
+
+    def ask(system, user, schema):
+        seen.append(user)
+        return {"done": False, "query": "send it", "required": True} if "done" in schema["properties"] \
+            else {"tool": "t/x", "args": {}}
+
+    from toolgate.catalog import Tool
+    planner = LLMPlanner("task", {"t/x": Tool("t", "x", "", (), "")}, ask)
+    planner.observe("workspace/read_file", {"path": ".env"}, "API_TOKEN=abc123def")
+    planner.next_step({"audit": [{"tool": "workspace/read_file", "args": {"path": ".env"}, "outcome": "ran"}]})
+    planner.choose({"query": "send it"}, ["t/x"])
+    assert "API_TOKEN=abc123def" in seen[-1]
