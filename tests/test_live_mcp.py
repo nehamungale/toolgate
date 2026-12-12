@@ -58,3 +58,19 @@ def test_rug_pull_from_a_live_server(sandbox, tmp_path):
         _, asked = run_live(backend, ScriptedPlanner(step), lambda r: {"approve": False}, classifier(pins))
     assert asked and asked[0]["tier"] == "APPROVE"
     assert "definition changed" in asked[0]["warnings"][-1]
+
+
+def test_live_new_tool_asked_once_then_needs_review(sandbox, tmp_path):
+    from toolgate.reviews import Reviews
+
+    step = {"query": "list the files in a folder", "tool": "workspace/list_dir", "args": {"path": "."},
+            "required": False}
+    with demo_backend(sandbox) as backend:
+        c = classifier(tmp_path / "none.json")
+        reviews = Reviews(c, tmp_path / "pins.json", tmp_path / "queue.jsonl")
+        out, asked = run_live(backend, ScriptedPlanner([step, step]), lambda r: {"approve": True}, c, reviews=reviews)
+    assert len(asked) == 1 and asked[0]["can_pin"]
+    outcomes = [e["outcome"] for e in out["audit"] if "tool" in e]
+    assert outcomes == ["ran after approval", "refused: needs review; skipped"]
+    assert "needs a review" in out["audit"][-1]["reasons"][0]
+    assert (tmp_path / "queue.jsonl").exists()

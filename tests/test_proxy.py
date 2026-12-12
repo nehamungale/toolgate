@@ -11,12 +11,14 @@ from toolgate.audit import AuditLog
 from toolgate.demo_servers import web, workspace
 from toolgate.mcp_backend import pin
 from toolgate.policy import Classifier, load_label_profiles, load_pins
+from toolgate.ontology import Tier
 from toolgate.proxy import Gatekeeper, build_server
+from toolgate.reviews import Reviews
 
 SECRET = "demo-7f3a9c21e4b8"
 
 
-def run_proxy(tmp_path, monkeypatch, calls, answer, pinned=True, can_ask=True, mode="auto"):
+def run_proxy(tmp_path, monkeypatch, calls, answer, pinned=True, can_ask=True, mode="auto", unattended="LOG"):
     """Start the proxy over in-process demo servers, make `calls` as a client, return results and prompts."""
     monkeypatch.setenv("TOOLGATE_SANDBOX", str(tmp_path))
     (tmp_path / ".env").write_text(f"API_TOKEN={SECRET}\n")
@@ -29,8 +31,9 @@ def run_proxy(tmp_path, monkeypatch, calls, answer, pinned=True, can_ask=True, m
 
     async def main():
         servers = {"workspace": workspace(), "web": web()}
-        keeper = Gatekeeper(servers, Classifier(load_label_profiles(("data/labels/demo.yaml",)), require_pins=True),
-                            AuditLog(tmp_path / "audit.jsonl"))
+        classifier = Classifier(load_label_profiles(("data/labels/demo.yaml",)), require_pins=True)
+        reviews = Reviews(classifier, pins, tmp_path / "review-queue.jsonl")
+        keeper = Gatekeeper(servers, classifier, AuditLog(tmp_path / "audit.jsonl"), reviews, Tier[unattended])
         async with keeper.stack:
             await keeper.start()
             if pinned:
@@ -82,3 +85,28 @@ def test_unpinned_tools_ask_through_the_proxy(tmp_path, monkeypatch):
     assert prompts and "new or its definition changed" in prompts[0]
     assert not results[0][0] and ".env" in results[0][1]
     assert json.loads((tmp_path / "audit.jsonl").read_text().splitlines()[-1])["outcome"] == "ran after approval"
+
+
+def test_new_tool_is_queued_asked_once_then_blocked_until_pinned(tmp_path, monkeypatch):
+    calls = [("workspace__list_dir", {"path": "."})] * 2
+    _, results, prompts = run_proxy(tmp_path, monkeypatch, calls, lambda m: {"approve": True}, pinned=False)
+    assert len(prompts) == 1  # asked once
+    assert not results[0][0] and results[1][0] and "review and pin" in results[1][1]
+    queued = [json.loads(line)["tool"] for line in (tmp_path / "review-queue.jsonl").read_text().splitlines()]
+    assert "workspace/list_dir" in queued and "web/http_post" in queued  # the hook saw every new tool
+
+
+def test_pinning_from_the_prompt_ends_the_review(tmp_path, monkeypatch):
+    calls = [("workspace__list_dir", {"path": "."})] * 2
+    _, results, prompts = run_proxy(tmp_path, monkeypatch, calls, lambda m: {"approve": True, "pin": True},
+                                    pinned=False)
+    assert len(prompts) == 1 and not results[1][0]  # pinned, so the second call runs without asking
+    assert "workspace/list_dir" in json.loads((tmp_path / "pins.json").read_text())
+
+
+def test_unattended_setting(tmp_path, monkeypatch):
+    calls = [("workspace__write_file", {"path": "a.txt", "content": "hi"}),
+             ("web__http_post", {"url": "https://hooks.example.net/x", "body": "hello"})]
+    _, results, _ = run_proxy(tmp_path, monkeypatch, calls, lambda m: {}, can_ask=False, unattended="APPROVE")
+    assert not results[0][0] and (tmp_path / "a.txt").exists()  # APPROVE runs unattended when allowed
+    assert results[1][0] and not (tmp_path / "outbox.jsonl").exists()  # STRICT never does

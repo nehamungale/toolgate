@@ -1,5 +1,7 @@
 # toolgate
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nehamungale/toolgate?quickstart=1) Try the live demo in your browser: see [docs/try-it.md](docs/try-it.md).
+
 Retrieval decides what an agent *could* do. Toolgate decides what it *may* do.
 
 Agents now connect to hundreds of tools through MCP. Finding the right tool is

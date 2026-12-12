@@ -2,6 +2,15 @@
 
 Short records of choices made while building, and why. Newest first.
 
+## Session 5: real MCP servers
+
+- **New or changed tools:** a review hook queues them; the first call asks and
+  offers to pin; if still unpinned after one ask, calls are refused until reviewed.
+- **Unattended runs:** `unattended_max_tier`, LOG by default, APPROVE for a
+  sandbox, never STRICT. Ignored when the client can ask a person.
+- **Try-it interface:** `demo_live.py` in a Codespace (button in the README),
+  over a browser page, because it runs the real code and servers with no rewrite.
+
 ## Session 4: runtime
 
 - **Q1, asking after a private read:** only when the outgoing call contains

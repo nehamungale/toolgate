@@ -40,8 +40,8 @@ Both use the same `decide()`: profile, per-call checks, data flow, pins.
 - Tracing emits spans only when OpenTelemetry is installed and configured; no exporter was tested.
 - The demo servers are ours. The proxy works with any stdio server, but no third-party server was run here.
 
-## Questions for n
+## Answers (n)
 
-1. A new tool from a server asks on first use. Should it instead be blocked until someone runs the pin step?
-2. A client that can't ask a person gets a refusal. Should there be a setting for unattended runs, for example allow APPROVE in a sandbox but never STRICT?
-3. For interviews, which demo: the proxy inside Claude Code, or `demo_live.py` in a terminal?
+1. **New tools:** a hook runs whenever a server lists a tool that is new or changed: it goes into a review queue (`review_queue` in the proxy config) with its full definition. The first call asks, and the prompt offers "reviewed: pin it". If it was asked about once and still isn't pinned, later calls are refused until someone reviews and pins it (`reviews.py`).
+2. **When the client can't ask:** `unattended_max_tier` in the proxy config. LOG (default) refuses everything that needs a person; APPROVE lets approval-tier calls run in a sandbox. STRICT never runs unattended. When the client can ask, the setting does nothing. The proxy checks the client's declared capabilities to decide.
+3. **Demo:** `demo_live.py`, with an "Open in Codespaces" button in the README and `docs/try-it.md`. The Codespace installs everything; `--interactive` lets the visitor answer each approval. (Needs the repo to be public for others to open it.)

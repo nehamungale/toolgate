@@ -24,6 +24,7 @@ from toolgate.catalog import Tool
 
 if TYPE_CHECKING:
     from toolgate.mcp_backend import Backend
+    from toolgate.reviews import Reviews
 from toolgate.dataflow import Flow, new_flow, observe, redact
 from toolgate.ontology import Data, Profile, Reach, Tier
 from toolgate.policy import SECRET_FIELD, Classifier, decide, default_classifier, preapproved, secret_args
@@ -86,7 +87,8 @@ def make_checkpointer():
 
 def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: Callable[[str], list[str]],
                 execute: Callable[[Tool, dict], str], classifier: Classifier | None = None,
-                internal_domains: frozenset[str] = frozenset(), max_steps: int = 20, checkpointer=None):
+                internal_domains: frozenset[str] = frozenset(), max_steps: int = 20, checkpointer=None,
+                reviews: "Reviews | None" = None):
     classifier = classifier or default_classifier()
 
     def plan(state: State) -> dict:
@@ -108,6 +110,12 @@ def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: 
         if hasattr(tools, "refresh"):
             tools.refresh()  # live servers: check the definition as it is now, not as first listed
         tool = tools[state["tool_id"]]
+        if reviews is not None:
+            reviews.seen([tool])
+            if reviews.blocked(tool):
+                return {"decision": {"tier": "STRICT", "preapproved": False, "blocked": True, "warnings": [],
+                                     "reasons": [f"{tool.id} is new or changed and was already asked about once "
+                                                 "without being pinned; it needs a review first"]}}
         d = decide(tool, state["args"], state.get("flow") or new_flow(), classifier, internal_domains)
         ok, note = preapproved(d, state.get("approvals") or {})
         reasons = d.reasons + ([note] if note else [])
@@ -123,23 +131,33 @@ def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: 
 
     def approve(state: State) -> dict:
         d = state["decision"]
-        answer = interrupt({"tool": state["tool_id"], "args": state["args"], "tier": d["tier"],
+        if d.get("blocked"):
+            answer = {"approve": False}
+        else:
+            answer = interrupt({"tool": state["tool_id"], "args": state["args"], "tier": d["tier"],
                             "reasons": d["reasons"], "warnings": d["warnings"],
-                            "can_always_allow": _can_always_allow(d)})
+                            "can_always_allow": _can_always_allow(d),
+                            "can_pin": reviews is not None and reviews.status(tools[state["tool_id"]]) != "pinned"})
         answer = answer if isinstance(answer, dict) else {"approve": bool(answer)}
+        if reviews is not None and not d.get("blocked"):
+            tool = tools[state["tool_id"]]
+            reviews.note_asked(tool)
+            if answer.get("approve") and answer.get("pin"):
+                reviews.pin(tool)
         if not answer.get("approve"):
             # Session 4, Q3: if the plan has an alternative, do that instead; if this
             # call is needed for the rest, stop; otherwise skip it and carry on.
             step = state["current"]
+            who = "refused: needs review" if d.get("blocked") else "denied by person"
             if step.get("fallback"):
                 return {"decision": {**d, "outcome": "denied: fallback"}, "current": step["fallback"],
-                        "audit": [_entry(state, "denied by person; trying the fallback")]}
+                        "audit": [_entry(state, f"{who}; trying the fallback")]}
             if step.get("required", True):
                 return {"decision": {**d, "outcome": "denied: stop"},
                         "stopped": f"{state['tool_id']} was refused and the rest of the task needs it",
-                        "audit": [_entry(state, "denied by person; run stopped")]}
+                        "audit": [_entry(state, f"{who}; run stopped")]}
             return {"decision": {**d, "outcome": "denied: skip"}, "step": state.get("step", 0) + 1,
-                    "audit": [_entry(state, "denied by person; skipped")]}
+                    "audit": [_entry(state, f"{who}; skipped")]}
         update: dict = {"decision": {**d, "outcome": "approved"}}
         if answer.get("always") and _can_always_allow(d):
             update["approvals"] = {**(state.get("approvals") or {}), state["tool_id"]: d["hash"]}

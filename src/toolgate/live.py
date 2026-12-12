@@ -13,6 +13,7 @@ from toolgate.graph import Planner, build_graph
 from toolgate.mcp_backend import Backend, stdio
 from toolgate.policy import Classifier, load_label_profiles, load_pins
 from toolgate.retrieval import BM25Retriever
+from toolgate.reviews import Reviews
 
 DEMO_PINS = Path(__file__).resolve().parents[2] / "data/labels/demo-definitions.json"
 
@@ -40,12 +41,14 @@ def live_retriever(backend: Backend, k: int = 3) -> Callable[[str], list[str]]:
 
 
 def run_live(backend: Backend, planner: Planner, answer: Callable[[dict], dict], classifier: Classifier | None = None,
-             thread: str = "live", checkpointer=None):
+             thread: str = "live", checkpointer=None, reviews: Reviews | None = None):
     """Run a session against live servers; `answer` plays the person at each approval."""
     classifier = classifier or Classifier(load_label_profiles(("data/labels/demo.yaml",)), pins=load_pins(DEMO_PINS),
                                           require_pins=True)
+    reviews = reviews or Reviews(classifier)
+    reviews.seen(backend.values())  # the review hook: queue every new or changed tool
     graph = build_graph(backend, planner, live_retriever(backend), backend.call, classifier,
-                        checkpointer=checkpointer or InMemorySaver())
+                        checkpointer=checkpointer or InMemorySaver(), reviews=reviews)
     cfg = {"configurable": {"thread_id": thread}}
     out, asked = graph.invoke({"task": "live"}, cfg), []
     while "__interrupt__" in out:
