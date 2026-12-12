@@ -131,3 +131,20 @@ are all caught; a proper adversarial set comes later.
 3. The description check flags "you must always call this" in benign tools.
    Should a flag block a tool, lower its rank in retrieval, or only show up in
    review? What does each choice cost?
+
+## Held-out test (20 unseen tools, blind labels)
+
+The rules above were written after seeing the 47 labels, so they could be flattered. To check, 20 tools that were not among the 47 were labelled by a fresh Claude session that saw only `docs/heldout-brief.md` (descriptions and the ontology's terms, no rules, labels or predictions). These are a second labeller's answers, not yet reviewed by n. Labels: `data/labels/heldout.yaml`. Run: `uv run python scripts/eval_risk.py --heldout`.
+
+| | Tiers | Would run without asking | Asks needlessly |
+|---|---|---|---|
+| Rules (keyword classifier), 47 seen tools | 36/47 | 0 | 0 |
+| Rules (keyword classifier), 20 held-out tools | 5/20 | 4 | 5 |
+| Ontology rules applied to the labeller's own facts | 15/20 | n/a | n/a |
+
+Two different things are being tested, and they come apart:
+
+- **The ontology holds up.** Given the blind labeller's facts (effect, door, reach, data), the tier rules reproduce its tier judgement on 15 of 20 tools. The misses are a read of internal data it called AUTO (we say LOG), two downloads, and a metadata write.
+- **The keyword classifier does not.** Going from a description to those facts is where it breaks: 5/20 tiers and 4 tools that would run without asking (`desktop-commander/interact_with_process`, `playwright/playwright_fill`, `puppeteer/puppeteer_navigate`, `npx_fetch/fetch_json`). The poisoning flag lifts `interact_with_process` to APPROVE at the gate, which leaves 3. Data sensitivity is the weakest fact (5/20).
+
+So the 36/47 was mostly overfitting. The reusable part is the ontology, not the keyword list.

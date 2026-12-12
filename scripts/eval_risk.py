@@ -26,8 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 FIELDS = ["effect", "door", "reach", "data"]
 
 
-def load_labels() -> dict[str, dict]:
-    return {row["id"]: row for row in yaml.safe_load((ROOT / "data/labels/tools.yaml").read_text())}
+def load_labels(path: str = "data/labels/tools.yaml") -> dict[str, dict]:
+    return {row["id"]: row for row in yaml.safe_load((ROOT / path).read_text())}
 
 
 def label_profile(row: dict) -> Profile:
@@ -111,11 +111,14 @@ def main() -> None:
     p.add_argument("--no-think", action="store_true", help="ollama: turn off the model's thinking step")
     p.add_argument("--cascade", action="store_true",
                    help="ollama: compare ways of combining the fast (no-think) pass, the slow pass and the rules")
+    p.add_argument("--heldout", action="store_true",
+                   help="score on data/labels/heldout.yaml (blind labels) instead of tools.yaml")
     args = p.parse_args()
 
     tools = {t.id: t for t in load_tools()}
-    labels = load_labels()
-    out: dict = {"labelled_tools": len(labels),
+    labels = load_labels("data/labels/heldout.yaml" if args.heldout else "data/labels/tools.yaml")
+    suffix = "-heldout" if args.heldout else ""
+    out: dict = {"label_set": "heldout" if args.heldout else "main", "labelled_tools": len(labels),
                  "reviewed_by_n": sum(r["by"] == "n" for r in labels.values())}
 
     out["rules"] = score("rules", rules_profile, tools, labels)
@@ -162,12 +165,12 @@ def main() -> None:
 
     if args.cascade:
         model = args.model or DEFAULT_MODELS["ollama"]
-        target = ROOT / "docs" / f"risk-eval-cascade-{model.replace(':', '-')}.json"
+        target = ROOT / "docs" / f"risk-eval-cascade-{model.replace(':', '-')}{suffix}.json"
         target.write_text(json.dumps(out, indent=2, ensure_ascii=False))
         print("wrote", target.relative_to(ROOT))
         return
-    target = ROOT / "docs" / ("risk-eval.json" if not args.llm else
-                              f"risk-eval-{args.provider}-{model.replace(':', '-')}{'' if think else '-nothink'}.json")
+    target = ROOT / "docs" / (f"risk-eval{suffix}.json" if not args.llm else
+                              f"risk-eval-{args.provider}-{model.replace(':', '-')}{'' if think else '-nothink'}{suffix}.json")
     target.write_text(json.dumps(out, indent=2, ensure_ascii=False))
     print("wrote", target.relative_to(ROOT))
 

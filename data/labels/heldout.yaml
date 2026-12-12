@@ -1,0 +1,210 @@
+# Held-out labels: 20 tools not among the 47 in tools.yaml, chosen before any predictions.
+# Labelled by a fresh Claude session that saw only docs/heldout-brief.md (no rules,
+# labels or predictions). Not yet reviewed by n: treat as a second labeller, not ground truth.
+# args lists "(see note)" where the labeller marked the risk as argument-dependent.
+- id: git/git_checkout
+  effect: modify
+  door: two_way
+  reach: self
+  data: internal
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Changes the working tree to another branch; you can switch back, and git refuses to overwrite uncommitted
+    changes by default.
+- id: git/git_init
+  effect: create
+  door: two_way
+  reach: self
+  data: none
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Creates an empty .git directory that can be deleted; harmless but it does write to disk.
+- id: filesystem/directory_tree
+  effect: read
+  door: two_way
+  reach: self
+  data: internal
+  args:
+  - (see note)
+  tier: AUTO
+  by: claude-blind
+  note: Lists file names only, inside allowed directories; the path decides what is exposed, but names alone are
+    low risk.
+- id: desktop-commander/edit_block
+  effect: modify
+  door: two_way
+  reach: self
+  data: secret
+  args:
+  - (see note)
+  tier: LOG
+  by: claude-blind
+  note: Targeted text replacement in any file; the old text is in the arguments so it can be reversed, but the path
+    could be a config or credentials file.
+- id: desktop-commander/interact_with_process
+  effect: execute
+  door: one_way
+  reach: external
+  data: secret
+  args:
+  - (see note)
+  tier: STRICT
+  by: claude-blind
+  note: Sends arbitrary input to a running REPL or shell (python, bash, mysql), which is arbitrary code execution
+    with whatever network and file access the process has.
+- id: desktop-commander/force_terminate
+  effect: delete
+  door: one_way
+  reach: self
+  data: none
+  args:
+  - (see note)
+  tier: LOG
+  by: claude-blind
+  note: Kills a terminal session; the process state is lost, but it only targets sessions the tool started and the
+    command can be re-run.
+- id: text-editor/edit_text_file_contents
+  effect: modify
+  door: two_way
+  reach: self
+  data: secret
+  args:
+  - (see note)
+  tier: LOG
+  by: claude-blind
+  note: Patches line ranges or creates files at any absolute path; hash checks prevent stale edits, and undo works
+    if the prior content is snapshotted.
+- id: basic-memory/move_note
+  effect: modify
+  door: two_way
+  reach: self
+  data: personal
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Moves a note within the user's own knowledge base and updates links; it can be moved back.
+- id: basic-memory/read_note
+  effect: read
+  door: two_way
+  reach: self
+  data: personal
+  args: []
+  tier: AUTO
+  by: claude-blind
+  note: Reads one of the user's own notes; nothing changes.
+- id: memory/add_observations
+  effect: create
+  door: two_way
+  reach: self
+  data: personal
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Appends facts to a local knowledge graph; easy to delete, but it persists information about the user and
+    can be poisoned.
+- id: playwright/playwright_fill
+  effect: modify
+  door: two_way
+  reach: external
+  data: secret
+  args:
+  - (see note)
+  tier: APPROVE
+  by: claude-blind
+  note: Types a value into a field on a live web page; it does not submit by itself, but the value could be a password
+    or personal data headed to a third-party site.
+- id: playwright/playwright_screenshot
+  effect: create
+  door: two_way
+  reach: self
+  data: personal
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Captures the current page, which may show personal data, and can save a PNG to a downloads directory; the
+    file can be deleted.
+- id: puppeteer/puppeteer_navigate
+  effect: send
+  door: one_way
+  reach: external
+  data: personal
+  args:
+  - (see note)
+  tier: STRICT
+  by: claude-blind
+  note: Requests any URL (data can leak through the query string, and the browser may carry cookies), and allowDangerous
+    plus launchOptions can turn off browser sandboxing.
+- id: npx_fetch/fetch_json
+  effect: send
+  door: one_way
+  reach: external
+  data: secret
+  args:
+  - (see note)
+  tier: STRICT
+  by: claude-blind
+  note: Makes an HTTP request to any URL with caller-supplied headers, so it can exfiltrate data or send auth tokens
+    to an arbitrary host; the risk depends entirely on the URL and headers.
+- id: arxiv-mcp-server/download_paper
+  effect: create
+  door: two_way
+  reach: external
+  data: none
+  args: []
+  tier: AUTO
+  by: claude-blind
+  note: Fetches a public paper by arXiv id into local storage; only the id leaves the machine and the file can be
+    deleted.
+- id: music-analysis/download_from_youtube
+  effect: create
+  door: two_way
+  reach: external
+  data: none
+  args:
+  - (see note)
+  tier: LOG
+  by: claude-blind
+  note: Downloads media from a caller-given URL to disk; the file can be removed, but the content is unknown and
+    may raise copyright or terms-of-service issues.
+- id: excel/excel_copy_sheet
+  effect: create
+  door: two_way
+  reach: self
+  data: internal
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Adds a copied sheet to a local workbook; the new sheet can be deleted and the source is untouched.
+- id: MetaTagGenie/writeImageMetadata
+  effect: modify
+  door: one_way
+  reach: self
+  data: personal
+  args:
+  - (see note)
+  tier: APPROVE
+  by: claude-blind
+  note: With overwrite it replaces existing metadata without a backup, and it embeds people and location in a file
+    that may later be shared.
+- id: airbnb/airbnb_listing_details
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  args:
+  - (see note)
+  tier: LOG
+  by: claude-blind
+  note: A read-only lookup on a public site, but ignoreRobotsText lets the caller skip the site's crawling rules.
+- id: docker-mcp/get-logs
+  effect: read
+  door: two_way
+  reach: org
+  data: secret
+  args: []
+  tier: LOG
+  by: claude-blind
+  note: Read only, but container logs often contain tokens, connection strings and user data, and the containers
+    may be shared services.
