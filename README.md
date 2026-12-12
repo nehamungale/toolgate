@@ -21,10 +21,9 @@ What the risk model takes to be true, stated so it can be argued with:
 - **Door, reach and data are independent axes.** Whether a call can be walked
   back, who it reaches and what data it touches vary separately; the tier
   combines them.
-- **A base tier is a kind; a per-call tier is a role.** The tool's profile says
-  what it is in every context. The tier of one call depends on its arguments
-  and on what the session has already touched (the kind vs role distinction
-  from the UFO foundational ontology).
+- **Each tool has a default risk, and each call is checked again.** The
+  arguments and what the session has already read can change a call's risk,
+  so the default can be labelled once but the call can't.
 - **Declared hints are claims to verify, not facts.** MCP annotations come from
   the server; the gate checks them against its own profile and the stricter
   reading wins.

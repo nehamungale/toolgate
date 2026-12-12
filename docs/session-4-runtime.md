@@ -45,7 +45,7 @@ A check against the README's commitments found the rug-pull test only covered to
 ## Answers (n)
 
 1. **Friction after a private read:** not acceptable. Ask only when the outgoing call contains something from the private data. Built as fingerprint matching. Backstop: with outside content in the session too, a real send (POST, write to an outside service) still asks even without a match, because an injected instruction could have encoded the data. Paraphrased or encoded leaks don't match; that's the known limit.
-2. **Always-allow scoped by arguments:** too complicated. Simpler rule built instead: always-allow covers the tool as it is (its kind), never a call that its arguments or the session raised (its role). Same ontology split as the tiers, no extra settings.
+2. **Always-allow scoped by arguments:** too complicated. Simpler rule built instead: always-allow covers the tool as it is, never a call that its arguments or the session raised. The same default-vs-per-call split as the tiers, no extra settings.
 3. **After a refusal:** if the call is needed for the rest, stop. If the plan has an alternative, do that instead. Steps carry `required` (default true) and an optional `fallback`; optional steps without a fallback are skipped.
 
 ## Not done yet (session 5)
