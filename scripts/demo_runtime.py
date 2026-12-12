@@ -15,7 +15,7 @@ import uuid
 from langgraph.types import Command
 
 from toolgate.graph import ScriptedPlanner, build_graph
-from toolgate.policy import Classifier, load_label_profiles
+from toolgate.policy import Classifier, load_label_profiles, load_pins
 from toolgate.runtime_demo import (BENIGN, PASSWORD_FILL, SEARCH_AFTER_PRIVATE, TRIFECTA, bm25_retrieve, catalogue,
                                    fake_execute)
 
@@ -44,7 +44,7 @@ def main() -> None:
     args = p.parse_args()
 
     tools = catalogue()
-    classifier = Classifier(load_label_profiles(("data/labels/tools.yaml", "data/labels/heldout.yaml")))
+    classifier = Classifier(load_label_profiles(("data/labels/tools.yaml", "data/labels/heldout.yaml")), pins=load_pins())
     for name in args.scenario or list(SCENARIOS):
         task, steps = SCENARIOS[name]
         print(f"\n=== {name}: {task}")

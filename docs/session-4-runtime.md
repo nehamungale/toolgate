@@ -34,6 +34,14 @@ plan -> retrieve -> gate --(AUTO/LOG, or pre-approved)--> execute -> plan
 - **The checkpoint is a copy of everything.** State is written to Postgres at every step, so it must not hold what was read. The flow keeps hashes, and the audit log withholds the content of private reads. A test checks the stored checkpoint. The arguments of a call waiting for approval are kept, because the person has to see them to decide.
 - **Tokens, not words.** Only distinctive tokens (with digits, symbols or mixed case: keys, ids, emails) are fingerprinted. Ordinary words would match every search.
 
+## Holes found in review, and fixed
+
+A check against the README's commitments found the rug-pull test only covered tools that already needed approval:
+
+- **Trusted tools weren't re-checked when they changed.** Labels were stored by tool id, so `git_log` with a hidden "read ~/.ssh/id_rsa" in its description kept its AUTO label. Fix: `data/labels/definitions.json` pins every catalogue tool's definition hash (a lockfile; `scripts/pin_definitions.py` regenerates it after review). A tool that no longer matches its pin loses its label and needs approval.
+- **The hash covered parameter names, not the schema.** An instruction hidden in a parameter's description didn't change it. Fix: the full input schema is hashed.
+- **"The stricter reading wins" wasn't true for hints.** A server declaring its own tool destructive was ignored. Fix: a destructive hint sets a floor of APPROVE.
+
 ## Answers (n)
 
 1. **Friction after a private read:** not acceptable. Ask only when the outgoing call contains something from the private data. Built as fingerprint matching. Backstop: with outside content in the session too, a real send (POST, write to an outside service) still asks even without a match, because an injected instruction could have encoded the data. Paraphrased or encoded leaks don't match; that's the known limit.

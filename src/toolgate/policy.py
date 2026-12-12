@@ -45,7 +45,8 @@ SECRET_VALUE = re.compile(
 def definition_hash(tool: Tool) -> str:
     """Hash of everything the model and the gate rely on. Any change voids earlier approvals."""
     blob = json.dumps({"server": tool.server, "name": tool.name, "description": tool.description,
-                       "params": list(tool.params), "annotations": tool.annotations}, sort_keys=True)
+                       "params": list(tool.params), "input_schema": tool.input_schema,
+                       "annotations": tool.annotations}, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
@@ -59,14 +60,30 @@ def load_label_profiles(paths=("data/labels/tools.yaml",)) -> dict[str, Profile]
     return out
 
 
+PINS = ROOT / "data/labels/definitions.json"
+
+
+def load_pins(path: Path = PINS) -> dict[str, str]:
+    """Definition hash of every catalogue tool as it was reviewed (a lockfile for tool definitions)."""
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
 @dataclass
 class Classifier:
-    """Profile per tool: label, else cascade (fast pass, then rules on AUTO/LOG), else rules."""
+    """Profile per tool: label, else cascade (fast pass, then rules on AUTO/LOG), else rules.
+
+    A label is for one definition of the tool. If the tool's definition no longer
+    matches its pin, the label is ignored and the tool counts as changed.
+    """
     labels: dict[str, Profile] = field(default_factory=dict)
     fast: Callable[[Tool], Profile] | None = None  # e.g. qwen3:14b with thinking off
+    pins: dict[str, str] = field(default_factory=dict)
+
+    def changed(self, tool: Tool) -> bool:
+        return tool.id in self.pins and self.pins[tool.id] != definition_hash(tool)
 
     def profile(self, tool: Tool) -> tuple[Profile, str]:
-        if tool.id in self.labels:
+        if tool.id in self.labels and not self.changed(tool):
             return self.labels[tool.id], "label"
         rules = rules_profile(tool)
         if self.fast is None:
@@ -111,17 +128,24 @@ class Decision:
 def decide(tool: Tool, args: dict, flow: Flow, classifier: Classifier,
            internal_domains: frozenset[str] = frozenset()) -> Decision:
     profile, source = classifier.profile(tool)
-    tool_tier, warnings = gate_tier(tool, profile)
+    _, warnings = gate_tier(tool, profile)  # warnings: hint contradictions, steering, declared destructive
+    hints = tool.annotations or {}
+    declared_destructive = hints.get("destructiveHint") is True and hints.get("readOnlyHint") is not True
+    floor = Tier.APPROVE if poisoning_flags(tool) or declared_destructive else Tier.AUTO
+    if classifier.changed(tool):
+        # Identity over time: a changed definition is a new tool until a person looks at it.
+        floor = Tier.APPROVE
+        warnings.append("this tool's definition changed since it was reviewed; a person decides whether it runs")
+    tool_tier = max(profile.tier, floor)
     reasons = [f"profile ({source}): {profile.effect.value}, {profile.door.value}, "
                f"{profile.reach.value}, {profile.data.value} -> {profile.tier.name}"]
-    flagged = bool(poisoning_flags(tool))
     if tool_tier > profile.tier:
-        reasons.append(f"raised to {tool_tier.name}: flagged description")
+        reasons.append(f"raised to {tool_tier.name}: {warnings[-1]}")
 
     check = check_call(profile, args, internal_domains)
     # The arguments may lower the profile's tier (a read-only command, an internal URL),
-    # but never below a raise for a flagged description.
-    tier = max(check.tier, Tier.APPROVE) if flagged else check.tier
+    # but never below the floor set by a flag, a destructive hint or a changed definition.
+    tier = max(check.tier, floor)
     reasons += check.reasons[1:]
 
     secrets = secret_args(args)
