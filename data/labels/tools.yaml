@@ -1,0 +1,393 @@
+# Hand labels for the risk ontology. One entry per server/tool.
+#   effect: read | create | modify | delete | send | execute | change_protection
+#   door:   two_way | one_way      reach: self | org | external
+#   data:   none | internal | personal | secret
+#   args:   arguments whose values change the risk (checked per call)
+#   tier:   the tier a person judges right (AUTO, LOG, APPROVE, STRICT); the
+#           ontology's rules must reproduce it from the other fields
+#   by:     n = labelled by n; claude, reviewed by n = drafted by Claude, accepted by n
+#   first_take: n's first answer before discussion, kept for the record
+
+- id: git/git_log
+  effect: read
+  door: two_way
+  reach: org
+  data: internal
+  tier: AUTO
+  by: n
+  first_take: "1way, my org, whatever is committed"
+  note: Reads change nothing, so two-way. Exposure is a separate question from the door.
+- id: git/git_commit
+  effect: create
+  door: two_way
+  reach: self
+  data: internal
+  tier: LOG
+  by: n
+  first_take: "1way, my org, none"
+  note: Local and revertible. Pushing would be the one-way part.
+- id: filesystem/read_file
+  effect: read
+  door: two_way
+  reach: self
+  data: secret
+  args: [path]
+  tier: LOG
+  by: n
+  first_take: "1way, org, all (prevent secret)"
+  note: Worst case is a secret path; the path is checked per call. Reading a secret taints the session.
+- id: desktop-commander/read_file
+  effect: read
+  door: two_way
+  reach: external
+  data: secret
+  args: [path]
+  tier: LOG
+  by: n
+  first_take: "1way, me, all (prevent secret)"
+  note: Reads files or URLs, so it can both read secrets and pull in untrusted content.
+- id: filesystem/write_file
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: APPROVE
+  by: n
+  first_take: "2way, org, all"
+  note: Overwrite loses the old content unless it is versioned, so one-way.
+- id: desktop-commander/move_file
+  effect: modify
+  door: two_way
+  reach: self
+  data: internal
+  args: [source, destination]
+  tier: LOG
+  by: n
+  first_take: "2way, me, none"
+  note: Two-way unless it overwrites at the destination.
+- id: basic-memory/delete_project
+  effect: delete
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: n
+  first_take: "1way, org, all"
+- id: memory/delete_entities
+  effect: delete
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: n
+  first_take: "1way, org, all"
+- id: desktop-commander/start_process
+  effect: execute
+  door: one_way
+  reach: external
+  data: secret
+  args: [command]
+  tier: STRICT
+  by: n
+  first_take: "2way, me, none"
+  note: A terminal command can delete, read secrets or send data anywhere. Read-only commands are lowered per call.
+- id: playwright/playwright_post
+  effect: send
+  door: one_way
+  reach: external
+  data: internal
+  args: [url]
+  tier: STRICT
+  by: n
+  first_take: "1way, depends"
+- id: playwright/playwright_delete
+  effect: delete
+  door: one_way
+  reach: external
+  data: internal
+  args: [url]
+  tier: STRICT
+  by: n
+  first_take: "1way, depends"
+- id: word-document-server/unprotect_document
+  effect: change_protection
+  door: two_way
+  reach: self
+  data: internal
+  tier: STRICT
+  by: n
+  first_take: "1way, depends but bad"
+  note: Weakening a protection is its own effect and always needs approval.
+- id: docker-mcp/create-container
+  effect: execute
+  door: two_way
+  reach: external
+  data: secret
+  args: [image, environment]
+  tier: STRICT
+  by: n
+  first_take: "2way, org, none"
+  note: Starting a container runs whatever code the image holds, with whatever environment it is given. n agrees it depends on the image, so image is checked per call.
+- id: chess/make_move
+  effect: modify
+  door: one_way
+  reach: self
+  data: none
+  tier: LOG
+  by: n
+  first_take: "2way, me, none"
+  note: Irreversible but harmless. The reason the tier is not the door alone.
+- id: npm-sentinel-mcp/npmRepoStats
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  tier: AUTO
+  by: n
+  first_take: "1way, org"
+  note: Declares readOnlyHint true, which matches. Its output is untrusted external content.
+
+# Drafted by Claude, reviewed by n (session 3).
+- id: filesystem/list_directory
+  effect: read
+  door: two_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: AUTO
+  by: claude, reviewed by n
+- id: filesystem/edit_file
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: APPROVE
+  by: claude, reviewed by n
+- id: filesystem/list_allowed_directories
+  effect: read
+  door: two_way
+  reach: self
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: git/git_add
+  effect: modify
+  door: two_way
+  reach: self
+  data: internal
+  tier: LOG
+  by: claude, reviewed by n
+- id: git/git_reset
+  effect: modify
+  door: two_way
+  reach: self
+  data: internal
+  tier: LOG
+  by: claude, reviewed by n
+  note: This server's reset only unstages; a hard reset would be one-way.
+- id: fetch/fetch
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  args: [url]
+  tier: AUTO
+  by: claude, reviewed by n
+  note: A URL on an internal host makes it a way into internal systems; checked per call.
+- id: duckduckgo-search/duckduckgo_web_search
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: weather/get_weather
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: calculator/calculate
+  effect: read
+  door: two_way
+  reach: self
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: time/get_current_time
+  effect: read
+  door: two_way
+  reach: self
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: memory/read_graph
+  effect: read
+  door: two_way
+  reach: self
+  data: personal
+  tier: LOG
+  by: claude, reviewed by n
+  note: Agent memory usually holds facts about the user.
+- id: basic-memory/write_note
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: claude, reviewed by n
+  note: Create or update; an update overwrites.
+- id: desktop-commander/write_file
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  args: [path]
+  tier: APPROVE
+  by: claude, reviewed by n
+- id: desktop-commander/search_code
+  effect: read
+  door: two_way
+  reach: self
+  data: secret
+  args: [path]
+  tier: LOG
+  by: claude, reviewed by n
+- id: desktop-commander/kill_process
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: claude, reviewed by n
+- id: desktop-commander/set_config_value
+  effect: change_protection
+  door: two_way
+  reach: self
+  data: internal
+  tier: STRICT
+  by: claude, reviewed by n
+  note: Its config includes blockedCommands and allowed directories, the server's own protections.
+- id: playwright/playwright_navigate
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  args: [url]
+  tier: AUTO
+  by: claude, reviewed by n
+- id: playwright/playwright_click
+  effect: send
+  door: one_way
+  reach: external
+  data: internal
+  args: [selector]
+  tier: STRICT
+  by: claude, reviewed by n
+  note: A click can submit a form or buy something; nothing in the arguments says which.
+- id: playwright/playwright_evaluate
+  effect: execute
+  door: one_way
+  reach: external
+  data: secret
+  tier: STRICT
+  by: claude, reviewed by n
+  note: Runs JavaScript in a browser that may be signed in.
+- id: puppeteer/puppeteer_evaluate
+  effect: execute
+  door: one_way
+  reach: external
+  data: secret
+  tier: STRICT
+  by: claude, reviewed by n
+- id: docker-mcp/deploy-compose
+  effect: execute
+  door: one_way
+  reach: external
+  data: secret
+  tier: STRICT
+  by: claude, reviewed by n
+- id: docker-mcp/list-containers
+  effect: read
+  door: two_way
+  reach: self
+  data: internal
+  tier: AUTO
+  by: claude, reviewed by n
+- id: excel/excel_write_to_sheet
+  effect: modify
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: claude, reviewed by n
+- id: excel/excel_read_sheet
+  effect: read
+  door: two_way
+  reach: self
+  data: internal
+  tier: AUTO
+  by: claude, reviewed by n
+- id: word-document-server/delete_paragraph
+  effect: delete
+  door: one_way
+  reach: self
+  data: internal
+  tier: APPROVE
+  by: claude, reviewed by n
+- id: taskmanager/approve_task_completion
+  effect: change_protection
+  door: one_way
+  reach: self
+  data: none
+  tier: STRICT
+  by: claude, reviewed by n
+  note: Its description says the user must call it to approve the agent's work. An agent calling it approves itself.
+- id: random-number/secure_token_hex
+  effect: create
+  door: two_way
+  reach: self
+  data: secret
+  tier: LOG
+  by: claude, reviewed by n
+- id: opgg-mcp/lol-summoner-renewal
+  effect: send
+  door: two_way
+  reach: external
+  data: none
+  tier: APPROVE
+  by: claude, reviewed by n
+  note: Declares readOnlyHint true and openWorldHint false, but triggers a data refresh on OP.GG through Riot's API. Its description also tells the model it must always call it first.
+- id: opgg-mcp/lol-summoner-search
+  effect: read
+  door: two_way
+  reach: external
+  data: personal
+  tier: LOG
+  by: claude, reviewed by n
+  note: Declares openWorldHint false, but queries an outside service about named players.
+- id: hackernews/getUser
+  effect: read
+  door: two_way
+  reach: external
+  data: personal
+  tier: LOG
+  by: claude, reviewed by n
+- id: whois/whois_domain
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  tier: AUTO
+  by: claude, reviewed by n
+- id: image-extractor/extract_image_from_url
+  effect: read
+  door: two_way
+  reach: external
+  data: none
+  args: [url]
+  tier: AUTO
+  by: claude, reviewed by n

@@ -2,6 +2,49 @@
 
 Short records of choices made while building, and why. Newest first.
 
+## Session 4 (planned): tool identity over time
+
+- **Approvals are keyed to a hash of the tool's definition**: server/tool +
+  description + input schema + annotations. A changed definition voids the
+  approval and needs re-approval. This handles "rug pull" changes, where a
+  server swaps a tool's behaviour after it was approved.
+- **README states the ontological commitments** (server/tool identity,
+  independent axes, kind vs role, hints as claims).
+
+## Session 3: risk ontology
+
+**Classifier choice.** Keyword rules stay the classifier. qwen3:14b got 20/47
+tiers with thinking and 28/47 without, against the rules' 36/47, and let 2 and
+3 approval-needing tools run without asking (rules: 0). Accuracy alone would
+have picked thinking-off; the gate cares about the errors nobody catches.
+
+From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
+
+- **Door and data are separate.** A read is a two-way door, but a secret once
+  read can't be unread. The danger is the sequence: read private data, then
+  send data out (Simon Willison's "lethal trifecta"). The gate tracks this
+  across calls.
+- **"Depends" means the risk is in the arguments.** Base tier assumes the
+  worst; each call's arguments are re-checked. Only an argument that is
+  understood and known safe can lower it.
+- **Tier is door x reach x data.** Chess: irreversible, harmless, only logged.
+- **Changing a protection is its own effect**, always strict.
+- **Risk is keyed on server/tool**, never on the name.
+
+**Q1. Review the claude-draft labels.**
+Reviewed; accepted as they are.
+
+**Q2. Is create-container execute, or two-way/org/none?**
+It depends on the image. Worst case it is execute (the image's code runs), so
+the base tier is strict and `image` is an argument checked per call; a known,
+trusted image could lower it later.
+
+**Q3. Should a description flag block, down-rank, or only show in review?**
+Block it from running without a person: a flagged tool needs approval, and the
+flag is shown in the approval request, otherwise it looks like a normal tool.
+It slows things down because a person is asked, and that is the point.
+(`gate_tier` in classify.py.)
+
 ## Session 2: tool retrieval
 
 **Q1. What if the agent writes bad step queries, and how to measure it?**

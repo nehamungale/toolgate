@@ -5,9 +5,12 @@ description = "Retrieve tools for agents, then gate every call by an ontology of
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.20.0",
     "bm25s>=0.3.17",
     "fastembed>=0.9.1",
     "numpy>=2.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
 ]
 
 [dependency-groups]
