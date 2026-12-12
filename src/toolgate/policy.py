@@ -94,6 +94,22 @@ class Classifier:
         return (rules, "fast, then rules") if rules.tier > fast.tier else (fast, "fast, rules agreed")
 
 
+def can_play_role(profile: Profile) -> bool:
+    """Whether a call to this tool can be riskier than the tool's fixed tier.
+
+    True when its arguments change its risk (url, path, command), or when it can be
+    a source of private data, a source of outside content, or a way out (reaches
+    outside). Every call is still checked for secrets in its arguments.
+    """
+    return bool(profile.arg_dependent) or profile.reads_private or profile.ingests_untrusted \
+        or profile.reach.value == "external"
+
+
+def default_classifier() -> Classifier:
+    """Reviewed labels and pinned definitions: the safe setup, used unless one is passed in."""
+    return Classifier(load_label_profiles(("data/labels/tools.yaml", "data/labels/heldout.yaml")), pins=load_pins())
+
+
 def secret_args(args: dict) -> list[str]:
     found = []
     for name, value in args.items():

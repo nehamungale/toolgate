@@ -23,7 +23,7 @@ from langgraph.types import interrupt
 from toolgate.catalog import Tool
 from toolgate.dataflow import Flow, new_flow, observe
 from toolgate.ontology import Data, Profile, Reach, Tier
-from toolgate.policy import Classifier, decide, preapproved
+from toolgate.policy import Classifier, decide, default_classifier, preapproved
 
 
 class Step(TypedDict, total=False):
@@ -84,7 +84,7 @@ def make_checkpointer():
 def build_graph(tools: dict[str, Tool], planner: Planner, retrieve: Callable[[str], list[str]],
                 execute: Callable[[Tool, dict], str], classifier: Classifier | None = None,
                 internal_domains: frozenset[str] = frozenset(), max_steps: int = 20, checkpointer=None):
-    classifier = classifier or Classifier()
+    classifier = classifier or default_classifier()
 
     def plan(state: State) -> dict:
         if state.get("step", 0) >= max_steps:

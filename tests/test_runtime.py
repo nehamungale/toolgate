@@ -213,3 +213,22 @@ def test_stricter_server_hint_wins():
     d = decide(tool, {}, new_flow(), Classifier(load_label_profiles()))  # no pins: only the hint changed
     assert d.tier == Tier.APPROVE
     assert any("destructive" in w for w in d.warnings)
+
+
+def test_role_count_in_readme():
+    """The README's count of tools that can play a role, reproduced."""
+    from toolgate.policy import can_play_role, default_classifier
+
+    c = default_classifier()
+    n = sum(can_play_role(c.profile(t)[0]) for t in TOOLS.values())
+    assert (n, len(TOOLS) - n) == (130, 395)
+
+
+def test_graph_defaults_to_labels_and_pins():
+    from toolgate.graph import build_graph
+
+    tool = rug_pull(TOOLS["git/git_log"])
+    graph = build_graph({tool.id: tool}, ScriptedPlanner([{"query": "git log", "tool": tool.id, "args": {}}]),
+                        lambda q: [tool.id], fake_execute, checkpointer=InMemorySaver())
+    out = graph.invoke({"task": "t"}, {"configurable": {"thread_id": "d"}})
+    assert out["__interrupt__"][0].value["tier"] == "APPROVE"  # changed definition asks, with no setup
