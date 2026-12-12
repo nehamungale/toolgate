@@ -11,10 +11,10 @@ pages, token and sending are simulated.*
 **[Try it in your browser](https://nehamungale.github.io/toolgate/)**: nothing to install, you answer the gate's questions.
 To run the real thing: [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nehamungale/toolgate?quickstart=1) ([what to run](docs/try-it.md)).
 
-**Tested on 20 tools it had never seen:** keyword rules alone would let 4 of the 5 risky tools run without asking.
-Adding a fast local model as a first pass cuts that to 1, at a cost: it also asks about 8 of the 15 safe ones.
-Twenty tools is a small test, and the labels come from a second, blind labeller; the 5 risky ones were checked by
-hand. [Full results](docs/session-3-ontology.md#held-out-test-20-unseen-tools-blind-labels).
+**Tested on 20 tools it had never seen:** keyword rules alone would let 4 of the 6 risky tools run without asking.
+Adding a fast local model as a first pass cuts that to 1, at a cost: it also asks about 7 of the 14 safe ones.
+Twenty tools is a small test. A blind labeller wrote the labels; a person then reviewed all 20 and changed 4,
+after the first results were known (on the original labels: 4 of 5, then 1, and 8 of 15). [Full results](docs/session-3-ontology.md#held-out-test-20-unseen-tools-blind-labels).
 
 Retrieval decides what an agent *could* do. Toolgate decides what it *may* do.
 

@@ -12,7 +12,7 @@ Both use the same `decide()`: profile, per-call checks, data flow, pins.
 - `demo_servers.py`: two small real MCP servers. `workspace` (read, write, list in a sandbox) and `web` (canned pages, one with a hidden instruction; `http_post` writes to an outbox file instead of sending). The outbox is the evidence: after a run it shows whether anything left.
 - `planner.py`: an LLM planner (Ollama or Anthropic). Two small questions per step with retrieval between them: what is needed next (the search query), then which of the retrieved tools and with what arguments.
 - `audit.py`: one JSON line per decision, arguments redacted, private results withheld. An OpenTelemetry span per decision when OpenTelemetry is installed.
-- `scripts/ci_gates.py`: CI fails if the gate gets less safe. Held-out risky tools that would run without asking must not exceed the baseline (3 of 5, judged on the tool alone); every one of 525 catalogue tools must need a person after a rug pull (525/525).
+- `scripts/ci_gates.py`: CI fails if the gate gets less safe. Held-out risky tools that would run without asking must not exceed the baseline (3 of 6, judged on the tool alone); every one of 525 catalogue tools must need a person after a rug pull (525/525).
 - `Dockerfile`, `examples/proxy-config.json`.
 
 ## What the live demo shows

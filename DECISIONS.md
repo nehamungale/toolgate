@@ -45,7 +45,14 @@ on 20 unseen, blind-labelled tools they scored 5/20 and let 4 of 5 risky tools
 run without asking. The cascade cut that to 1 with 8 needless asks. The tier
 rules applied to the blind labeller's own facts matched its tiers on 15/20, so
 the ontology carries over; the description-to-facts step is what overfit.
+(Blind-label numbers. n later changed 4 of the 20 labels: 7/20, 4 of 6, 1 and 7,
+16/20. The decision stands.)
 First call: "Keyword rules stay the classifier" (36/47 vs qwen3 20/47 and 28/47).
+
+**When is an edit a two-way door?** When the call itself carries the old text, so
+it can be undone: `filesystem/edit_file` and `edit_block` are LOG, a line editor
+that overwrites by number is APPROVE. Changing a file that looks like a secret
+always needs a person, undoable or not.
 
 From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
 

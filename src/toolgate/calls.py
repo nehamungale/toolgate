@@ -62,7 +62,7 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
     """Tier for one call: the base tier, raised by what the arguments say."""
     result = CallCheck(tier=profile.tier, reasons=[f"base: {profile.tier.name}"], data=profile.data, reach=profile.reach)
     effect, door = profile.effect, profile.door
-    lowered = False
+    lowered = secret_path = False
     for name in profile.arg_dependent:
         value = args.get(name)
         if value is None:
@@ -70,7 +70,7 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
         value = str(value)
         if name in ("path", "file_path", "source", "destination", "paths"):
             if check_path(value) == Data.SECRET:
-                result.data = Data.SECRET
+                result.data, secret_path = Data.SECRET, True
                 result.reasons.append(f"{name} looks like a secret: {value}")
         elif name in ("url", "uri", "endpoint"):
             result.reach = check_url(value, set(internal_domains))
@@ -91,4 +91,8 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
         if updated != result.tier:
             result.reasons.append(f"{'lowered' if updated < result.tier else 'raised'} to {updated.name}")
         result.tier = updated
+    if secret_path and effect != Effect.READ and result.tier < Tier.STRICT:
+        # Even a change that can be undone: an edited key or credentials file is used straight away.
+        result.reasons.append("raised to STRICT: changes a file that looks like a secret")
+        result.tier = Tier.STRICT
     return result
