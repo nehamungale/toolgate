@@ -107,6 +107,10 @@ def review(tools: dict[str, Tool], pins: dict[str, str]) -> dict[str, list[str]]
 
 
 def pin(tools: dict[str, Tool], path: Path) -> None:
-    pins = json.loads(path.read_text()) if path.exists() else {}
-    pins.update({tid: definition_hash(t) for tid, t in tools.items()})
-    path.write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n")
+    """Pin every tool as it is now (after review), keeping a snapshot to diff against later."""
+    from toolgate.policy import Classifier
+    from toolgate.reviews import Reviews
+
+    reviews = Reviews(Classifier(pins=json.loads(path.read_text()) if path.exists() else {}), pins_path=path)
+    for tool in tools.values():
+        reviews.pin(tool)

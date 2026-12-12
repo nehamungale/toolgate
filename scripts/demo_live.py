@@ -42,6 +42,8 @@ def main() -> None:
             print(f"       - {line}")
         for line in r["warnings"]:
             print(f"       ! {line}")
+        if r.get("change"):
+            print("       " + r["change"].replace("\n", "\n       "))
         if args.interactive:
             reply = input("  approve? [y]es / [n]o: ").strip().lower()
             choice = {"approve": reply == "y"}

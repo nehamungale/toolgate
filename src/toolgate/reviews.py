@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import time
 from dataclasses import dataclass, field
@@ -57,6 +58,28 @@ class Reviews:
                 self.on_new_tool(tool, st)
         return flagged
 
+    @property
+    def snapshots_path(self) -> Path | None:
+        return self.pins_path.with_suffix(".snapshots.json") if self.pins_path else None
+
+    def _snapshots(self) -> dict:
+        p = self.snapshots_path
+        return json.loads(p.read_text()) if p and p.exists() else {}
+
+    def describe_change(self, tool: Tool) -> str:
+        """What a person needs to see before pinning: the new definition, and what changed."""
+        st = self.status(tool)
+        if st == "pinned":
+            return ""
+        now = _snapshot(tool)
+        before = self._snapshots().get(tool.id)
+        if st == "new" or before is None:
+            return (f"{'New tool' if st == 'new' else 'Changed tool (no earlier version saved)'}. "
+                    f"Its definition:\n{json.dumps(now, indent=1)}")
+        diff = difflib.unified_diff(json.dumps(before, indent=1).splitlines(), json.dumps(now, indent=1).splitlines(),
+                                    "pinned", "now", lineterm="", n=0)
+        return "What changed since it was pinned:\n" + "\n".join(list(diff)[2:])
+
     def blocked(self, tool: Tool) -> bool:
         return self.status(tool) != "pinned" and tool.id in self.asked
 
@@ -71,3 +94,11 @@ class Reviews:
             pins = json.loads(self.pins_path.read_text()) if self.pins_path.exists() else {}
             pins[tool.id] = definition_hash(tool)
             self.pins_path.write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n")
+            snaps = self._snapshots()
+            snaps[tool.id] = _snapshot(tool)  # kept so the next change can be shown as a diff
+            self.snapshots_path.write_text(json.dumps(snaps, indent=1, sort_keys=True) + "\n")
+
+
+def _snapshot(tool: Tool) -> dict:
+    return {"description": tool.description, "input_schema": json.loads(tool.input_schema or "{}"),
+            "annotations": tool.annotations}

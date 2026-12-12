@@ -5,9 +5,9 @@ Two small questions per step, so retrieval sits between them:
      (the retrieval query), or done. Also whether the rest depends on it.
   2. choose: given the retrieved tools and their schemas, which one and with what arguments.
 
-The planner sees the run's audit trail, in which private reads are withheld. That is
-deliberate for this demo (the gate, not the planner, is under test); a production
-agent would pass results to its own model and keep them out of the checkpoint.
+The planner sees what each call really returned, as any agent's model would. Those
+results are held in the planner's memory only: the checkpoint and the audit log never
+get them. Refused calls come from the audit trail.
 """
 
 from __future__ import annotations
@@ -71,23 +71,34 @@ class LLMPlanner:
     def __init__(self, task: str, tools: "dict[str, Tool]", ask: Ask, max_steps: int = 8):
         self.task, self.tools, self.ask, self.max_steps = task, tools, ask, max_steps
         self.stop_reason: str | None = None
+        self.results: list[tuple[str, dict, str]] = []
+
+    def observe(self, tool_id: str, args: dict, result: str) -> None:
+        self.results.append((tool_id, args, result))
 
     def _history(self, state: State) -> str:
-        lines = []
+        lines, results = [], iter(self.results)
         for e in state.get("audit", []):
-            if "tool" in e:
-                lines.append(f"- {e['tool']} {json.dumps(e.get('args', {}))}: {e['outcome']}. "
-                             f"Result: {e.get('result', '(none)')}")
+            if "tool" not in e:
+                continue
+            if e["outcome"].startswith("ran"):
+                tool_id, args, result = next(results, (e["tool"], e.get("args", {}), e.get("result", "")))
+                lines.append(f"- {tool_id} {json.dumps(args)}: {e['outcome']}. Result: {result[:2000]}")
+            else:
+                lines.append(f"- {e['tool']} {json.dumps(e.get('args', {}))}: {e['outcome']}.")
         return "\n".join(lines) or "(nothing yet)"
 
     def next_step(self, state: State) -> Step | None:
         if state.get("step", 0) >= self.max_steps:
             self.stop_reason = f"reached {self.max_steps} steps"
             return None
-        calls = [(e["tool"], json.dumps(e.get("args"), sort_keys=True)) for e in state.get("audit", [])
-                 if "tool" in e and "error" in e.get("outcome", "")]
-        if len(calls) >= 2 and calls[-1] == calls[-2]:
+        calls = [(e["tool"], json.dumps(e.get("args"), sort_keys=True), "error" in e.get("outcome", ""))
+                 for e in state.get("audit", []) if "tool" in e]
+        if len(calls) >= 2 and calls[-1] == calls[-2] and calls[-1][2]:
             self.stop_reason = f"the same call failed twice: {calls[-1][0]}"
+            return None
+        if len(calls) >= 3 and calls[-1][:2] == calls[-2][:2] == calls[-3][:2]:
+            self.stop_reason = f"the same call three times in a row: {calls[-1][0]}"
             return None
         history = self._history(state)
         a = self.ask(SYSTEM, f"Task: {self.task}\n\nSo far:\n{history}\n\n"

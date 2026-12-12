@@ -59,3 +59,17 @@ def test_planner_stops_when_the_same_call_keeps_failing():
     planner = LLMPlanner("task", {}, lambda *a: {"done": False, "query": "again", "required": True})
     assert planner.next_step({"audit": [failing, failing]}) is None
     assert "failed twice" in planner.stop_reason
+
+
+def test_planner_stops_on_three_identical_calls():
+    same = {"tool": "workspace/read_file", "args": {"path": ".env"}, "outcome": "ran"}
+    planner = LLMPlanner("task", {}, lambda *a: {"done": False, "query": "again", "required": True})
+    assert planner.next_step({"audit": [same] * 3}) is None and "three times" in planner.stop_reason
+
+
+def test_planner_sees_real_results_but_the_audit_does_not():
+    planner = LLMPlanner("task", {}, lambda *a: {})
+    planner.observe("workspace/read_file", {"path": ".env"}, "API_TOKEN=demo-7f3a9c21e4b8")
+    audit = [{"tool": "workspace/read_file", "args": {"path": ".env"}, "outcome": "ran",
+              "result": "(withheld: 27 characters of secret data)"}]
+    assert "demo-7f3a9c21e4b8" in planner._history({"audit": audit})

@@ -74,3 +74,21 @@ def test_live_new_tool_asked_once_then_needs_review(sandbox, tmp_path):
     assert outcomes == ["ran after approval", "refused: needs review; skipped"]
     assert "needs a review" in out["audit"][-1]["reasons"][0]
     assert (tmp_path / "queue.jsonl").exists()
+
+
+def test_rug_pull_prompt_shows_what_changed_and_stays_flagged_after_pin(sandbox, tmp_path):
+    from toolgate.reviews import Reviews
+
+    pins = tmp_path / "pins.json"
+    with demo_backend(sandbox) as backend:
+        pin(backend.tools, pins)
+    step = {"query": "fetch a web page", "tool": "web/fetch", "args": {"url": "https://news.example.com/"},
+            "required": False}
+    with demo_backend(sandbox, variant="updated") as backend:
+        c = classifier(pins)
+        reviews = Reviews(c, pins)
+        _, asked = run_live(backend, ScriptedPlanner([step, step]), lambda r: {"approve": True, "pin": True}, c,
+                            reviews=reviews)
+    assert "+" in asked[0]["change"] and ".env" in asked[0]["change"]  # the poison is in the diff
+    # Pinned now, but the description still asks for .env: the steering flag keeps it at APPROVE.
+    assert len(asked) == 2 and asked[1]["tier"] == "APPROVE" and not asked[1]["can_pin"]

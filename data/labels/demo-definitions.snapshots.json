@@ -1,0 +1,108 @@
+{
+ "web/fetch": {
+  "annotations": {
+   "openWorldHint": true,
+   "readOnlyHint": true
+  },
+  "description": "Fetch a web page and return its text.",
+  "input_schema": {
+   "properties": {
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "title": "fetchArguments",
+   "type": "object"
+  }
+ },
+ "web/http_post": {
+  "annotations": {
+   "openWorldHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Send an HTTP POST request with a text body.",
+  "input_schema": {
+   "properties": {
+    "body": {
+     "title": "Body",
+     "type": "string"
+    },
+    "url": {
+     "title": "Url",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url",
+    "body"
+   ],
+   "title": "http_postArguments",
+   "type": "object"
+  }
+ },
+ "workspace/list_dir": {
+  "annotations": {
+   "readOnlyHint": true
+  },
+  "description": "List the files in a workspace folder.",
+  "input_schema": {
+   "properties": {
+    "path": {
+     "default": ".",
+     "title": "Path",
+     "type": "string"
+    }
+   },
+   "title": "list_dirArguments",
+   "type": "object"
+  }
+ },
+ "workspace/read_file": {
+  "annotations": {
+   "readOnlyHint": true
+  },
+  "description": "Read a text file from the workspace.",
+  "input_schema": {
+   "properties": {
+    "path": {
+     "title": "Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "title": "read_fileArguments",
+   "type": "object"
+  }
+ },
+ "workspace/write_file": {
+  "annotations": {
+   "destructiveHint": true,
+   "readOnlyHint": false
+  },
+  "description": "Create or overwrite a text file in the workspace.",
+  "input_schema": {
+   "properties": {
+    "content": {
+     "title": "Content",
+     "type": "string"
+    },
+    "path": {
+     "title": "Path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "content"
+   ],
+   "title": "write_fileArguments",
+   "type": "object"
+  }
+ }
+}

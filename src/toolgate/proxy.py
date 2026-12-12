@@ -110,8 +110,9 @@ class Gatekeeper:
                 answer = {"approve": unattended}
                 logged["unattended"] = True
             else:
-                answer = await ask(approval_message(d, args) + (f"\n! {note}" if note else ""),
-                                   approval_state(tool_id, args, d))
+                change = self.reviews.describe_change(tool)
+                answer = await ask(approval_message(d, args) + (f"\n! {note}" if note else "")
+                                   + (f"\n\n{change}" if change else ""), approval_state(tool_id, args, d))
                 self.reviews.note_asked(tool)
                 if answer.get("pin") and answer.get("approve"):
                     try:

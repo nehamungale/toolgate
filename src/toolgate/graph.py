@@ -137,7 +137,8 @@ def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: 
             answer = interrupt({"tool": state["tool_id"], "args": state["args"], "tier": d["tier"],
                             "reasons": d["reasons"], "warnings": d["warnings"],
                             "can_always_allow": _can_always_allow(d),
-                            "can_pin": reviews is not None and reviews.status(tools[state["tool_id"]]) != "pinned"})
+                            "can_pin": reviews is not None and reviews.status(tools[state["tool_id"]]) != "pinned",
+                            "change": reviews.describe_change(tools[state["tool_id"]]) if reviews else ""})
         answer = answer if isinstance(answer, dict) else {"approve": bool(answer)}
         if reviews is not None and not d.get("blocked"):
             tool = tools[state["tool_id"]]
@@ -171,6 +172,8 @@ def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: 
         d = state["decision"]
         tool = tools[state["tool_id"]]
         result = execute(tool, state["args"])
+        if hasattr(planner, "observe"):
+            planner.observe(tool.id, state["args"], result)  # in memory only: never in the checkpoint or log
         flow = observe(state.get("flow") or new_flow(), tool.id, Profile(**d["profile"]),
                        Data(d["data"]), Reach(d["reach"]), result)
         how = ("ran after approval" if d.get("outcome") == "approved"

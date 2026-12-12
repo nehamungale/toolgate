@@ -15,5 +15,5 @@ RUN useradd --create-home toolgate && mkdir -p /app/state && chown toolgate /app
 USER toolgate
 VOLUME /app/state
 # First run: seed the pins with the reviewed demo definitions; later runs keep yours.
-ENTRYPOINT ["sh", "-c", "[ -f /app/state/pins.json ] || cp /app/data/labels/demo-definitions.json /app/state/pins.json; exec python -m toolgate.proxy \"$@\"", "--"]
+ENTRYPOINT ["sh", "-c", "[ -f /app/state/pins.json ] || { cp /app/data/labels/demo-definitions.json /app/state/pins.json; cp /app/data/labels/demo-definitions.snapshots.json /app/state/pins.snapshots.json; }; exec python -m toolgate.proxy \"$@\"", "--"]
 CMD ["examples/proxy-config.docker.json"]
