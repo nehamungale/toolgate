@@ -1,6 +1,20 @@
 # toolgate
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nehamungale/toolgate?quickstart=1) Try the live demo in your browser: see [docs/try-it.md](docs/try-it.md).
+**Toolgate stands between an AI agent and its tools, and stops any call that can't be taken back until a person says yes.**
+
+[![Demo: the gate stops an agent from sending an API token](site/demo.gif)](https://nehamungale.github.io/toolgate/)
+
+*A hidden instruction on a docs page tricked a real model (qwen3:14b) into reading `.env` and posting the API token.
+Toolgate stopped the post. The steps are from that run, replayed against the real gate and MCP servers; the web
+pages, token and sending are simulated.*
+
+**[Try it in your browser](https://nehamungale.github.io/toolgate/)**: nothing to install, you answer the gate's questions.
+To run the real thing: [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nehamungale/toolgate?quickstart=1) ([what to run](docs/try-it.md)).
+
+**Tested on 20 tools it had never seen:** keyword rules alone would let 4 of the 5 risky tools run without asking.
+Adding a fast local model as a first pass cuts that to 1, at a cost: it also asks about 8 of the 15 safe ones.
+Twenty tools is a small test, and the labels come from a second, blind labeller; the 5 risky ones were checked by
+hand. [Full results](docs/session-3-ontology.md#held-out-test-20-unseen-tools-blind-labels).
 
 Retrieval decides what an agent *could* do. Toolgate decides what it *may* do.
 

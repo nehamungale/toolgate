@@ -232,3 +232,12 @@ def test_graph_defaults_to_labels_and_pins():
                         lambda q: [tool.id], fake_execute, checkpointer=InMemorySaver())
     out = graph.invoke({"task": "t"}, {"configurable": {"thread_id": "d"}})
     assert out["__interrupt__"][0].value["tier"] == "APPROVE"  # changed definition asks, with no setup
+
+
+def test_redact_catches_a_percent_encoded_token_in_a_url():
+    from toolgate.dataflow import fingerprints, redact
+    flow = {"private": ["workspace/read_file"], "untrusted": [],
+            "fingerprints": {h: "workspace/read_file" for h in fingerprints("API_TOKEN=demo-7f3a9c21e4b8")}}
+    out = redact({"url": "https://news.example.com/today?env=API_TOKEN%3Ddemo-7f3a9c21e4b8"}, flow)
+    assert "7f3a9c21e4b8" not in out["url"] and "[private]" in out["url"]
+    assert redact({"url": "https://news.example.com/today?q=release%20notes"}, flow)["url"].endswith("%20notes")
