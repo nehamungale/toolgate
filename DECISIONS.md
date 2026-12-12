@@ -2,7 +2,9 @@
 
 Short records of choices made while building, and why. Newest first.
 
-## Session 4 (planned): tool identity over time
+## Session 4: runtime (answers to the questions in docs/session-4-runtime.md go here)
+
+## Session 4 plan: tool identity over time
 
 - **Approvals are keyed to a hash of the tool's definition**: server/tool +
   description + input schema + annotations. A changed definition voids the

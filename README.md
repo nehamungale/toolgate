@@ -30,7 +30,7 @@ What the risk model takes to be true, stated so it can be argued with:
   reading wins.
 - **An approval is for one definition of a tool.** It is keyed to a hash of
   the tool's server, name, description, input schema and annotations. If any
-  of those change, the approval is void (session 4).
+  of those change, the approval is void. STRICT calls are never pre-approved.
 
 ## Status
 
@@ -42,8 +42,8 @@ Built in short sessions. Each one ends with working code, a short note in
 | 1 | HNSW from scratch, benchmarked against exact search and hnswlib | done ([notes](docs/session-1-hnsw.md)) |
 | 2 | Tool catalogue, hybrid retrieval, retrieval eval on LiveMCPBench | done ([notes](docs/session-2-retrieval.md)) |
 | 3 | Risk ontology, classifier, hint-mismatch and poisoning checks | done ([notes](docs/session-3-ontology.md)) |
-| 4 | LangGraph runtime: policy gate, approval interrupts, data-flow tracking, Postgres checkpointer | next |
-| 5 | MCP proxy, tracing, audit log, Docker, CI eval gates, demo | |
+| 4 | LangGraph runtime: policy gate, approval interrupts, data-flow tracking, Postgres checkpointer | done ([notes](docs/session-4-runtime.md)) |
+| 5 | MCP proxy, tracing, audit log, Docker, CI eval gates, demo | next |
 
 ## Setup
 
@@ -51,4 +51,10 @@ Built in short sessions. Each one ends with working code, a short note in
     uv run pytest
     uv run python scripts/bench_hnsw.py       # about 3 minutes
     uv run python scripts/eval_retrieval.py   # about 2 minutes; downloads a 67 MB model once
-    uv run python scripts/eval_risk.py        # seconds; add --llm with ANTHROPIC_API_KEY set
+    uv run python scripts/eval_risk.py        # seconds; --llm --provider ollama for qwen3, --heldout for unseen tools
+    uv run python scripts/demo_runtime.py     # the gate on three scripted sessions; --interactive to answer yourself
+
+Postgres for the checkpointer (optional; in memory otherwise):
+
+    uv sync --all-extras && docker compose up -d
+    export TOOLGATE_POSTGRES_URL=postgresql://postgres:toolgate-local@localhost:5432/toolgate
