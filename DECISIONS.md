@@ -13,6 +13,11 @@ Short records of choices made while building, and why. Newest first.
 
 ## Session 3: risk ontology
 
+**Classifier choice.** Keyword rules stay the classifier. qwen3:14b got 20/47
+tiers with thinking and 28/47 without, against the rules' 36/47, and let 2 and
+3 approval-needing tools run without asking (rules: 0). Accuracy alone would
+have picked thinking-off; the gate cares about the errors nobody catches.
+
 From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
 
 - **Door and data are separate.** A read is a two-way door, but a secret once

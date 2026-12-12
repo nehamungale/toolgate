@@ -63,30 +63,36 @@ show. Three under-classifications, the error that matters:
 The 8 over-classifications are mostly "a file path might be a secret", which
 is the safe direction.
 
-**A local LLM did worse than the keyword rules.** qwen3:14b through Ollama
-(thinking on, on a MacBook Pro M4, about 29 s per tool), same 47 tools:
+**A local LLM did worse than the keyword rules, with thinking on or off.**
+qwen3:14b through Ollama on a MacBook Pro M4, same prompt, same 47 tools, one
+run per setting:
 
-| | Rules | qwen3:14b |
-|---|---|---|
-| Tier correct | 36/47 | 20/47 |
-| Under-classified (the risky error) | 3 | 5 |
-| Over-classified | 8 | 22 |
-| Effect | 45/47 | 37/47 |
-| Door | 43/47 | 25/47 |
-| Reach | 39/47 | 31/47 |
-| Data | 28/47 | 25/47 |
+| | Rules | Thinking on | Thinking off |
+|---|---|---|---|
+| Tier correct | 36/47 | 20/47 | 28/47 |
+| Under-classified | 3 | 5 | 10 |
+| Over-classified | 8 | 22 | 9 |
+| **Would run without asking, but shouldn't** | **0** | **2** | **3** |
+| Effect | 45/47 | 37/47 | 35/47 |
+| Door | 43/47 | 25/47 | 31/47 |
+| Reach | 39/47 | 31/47 | 42/47 |
+| Data | 28/47 | 25/47 | 22/47 |
+| Time per tool | none | ~29 s | ~2.4 s |
 
-- **It got doors wrong most.** It called 40 of 47 tools one-way (labels: 18),
-  so even `calculator/calculate` and `weather/get_weather` came out STRICT. The
-  prompt asks for "the worst reasonable case", which may push it there.
-- **Its under-classifications are the serious ones:** `set_config_value`,
-  `deploy-compose` and `approve_task_completion` rated APPROVE instead of
-  STRICT, `playwright_click` rated LOG.
-- **Keep the claim narrow:** one model, one prompt, 47 tools. It says the
-  rules are a strong baseline and that a model must be measured before it is
-  trusted, not that LLMs can't do this. Next: thinking off, a larger model
-  (qwen3:32b), and a prompt that defines the door with examples, scored on
-  tools the prompt's examples don't include.
+"Would run without asking" counts tools labelled APPROVE or STRICT that came
+out AUTO or LOG: the errors a person never gets to catch.
+
+- **Thinking made the model over-cautious; turning it off made it more
+  accurate but looser.** With thinking on it called 40 of 47 tools one-way, so
+  even the calculator came out STRICT. With it off, `write_file`,
+  `write_note` and `create-container` would have run without asking.
+- **For a safety gate, accuracy alone picks the wrong setting.** The number
+  that matters is the last bold row, and only the rules get it to zero.
+- **The rules stay the classifier.** A model could still help as a second
+  opinion that can only raise a tier, never lower it.
+- **Keep the claim narrow:** one model, one prompt, 47 tools, one run each.
+  Next steps if revisited: a prompt that defines the door with examples, scored
+  on tools the examples don't include, and Claude as a comparison.
 
 **Description checks find steering, not attacks.** 10 of 525 descriptions use
 model-directed language like "you must always call this". None looks
