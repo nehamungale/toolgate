@@ -27,13 +27,18 @@ From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
 - **Risk is keyed on server/tool**, never on the name.
 
 **Q1. Review the claude-draft labels.**
-_Your answer._
+Reviewed; accepted as they are.
 
-**Q2. Is create-container execute, or two-way/org/none? Does it depend on the image?**
-_Your answer._
+**Q2. Is create-container execute, or two-way/org/none?**
+It depends on the image. Worst case it is execute (the image's code runs), so
+the base tier is strict and `image` is an argument checked per call; a known,
+trusted image could lower it later.
 
 **Q3. Should a description flag block, down-rank, or only show in review?**
-_Your answer._
+Block it from running without a person: a flagged tool needs approval, and the
+flag is shown in the approval request, otherwise it looks like a normal tool.
+It slows things down because a person is asked, and that is the point.
+(`gate_tier` in classify.py.)
 
 ## Session 2: tool retrieval
 

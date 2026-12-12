@@ -34,10 +34,9 @@ approves), STRICT (a person approves the exact arguments, or policy denies).
 
 ## What the eval found
 
-47 tools labelled: n's 15, reviewed together, and 32 drafts by Claude for n to
-review. The rules reproduce every labelled tier from the four facts; that is
-a consistency check, not proof, because the rules and the drafts were written
-together. n's review of the drafts is the real test.
+47 tools labelled: n's 15, and 32 drafted by Claude and reviewed by n. The
+rules reproduce every labelled tier from the four facts; that is a consistency
+check, not proof, because the rules and the drafts were written together.
 
 **Trusting the servers' own hints fails.** 44 of 525 tools declare MCP hints
 (3 servers). On the labelled ones, taking the hints at face value under-rates

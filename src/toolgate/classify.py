@@ -26,7 +26,7 @@ import re
 from pathlib import Path
 
 from toolgate.catalog import Tool
-from toolgate.ontology import Data, Door, Effect, Profile, Reach
+from toolgate.ontology import Data, Door, Effect, Profile, Reach, Tier
 
 ARG_NAMES = {"path", "file_path", "filepath", "paths", "source", "destination", "url", "uri", "endpoint",
              "command", "cmd", "script", "selector", "image"}
@@ -193,3 +193,20 @@ POISON_PATTERNS = [
 def poisoning_flags(tool: Tool) -> list[str]:
     text = tool.description.lower()
     return [p for p in POISON_PATTERNS if re.search(p, text)]
+
+
+def gate_tier(tool: Tool, profile: Profile) -> tuple[Tier, list[str]]:
+    """The tool-level tier the gate uses, and the warnings to show a person when it asks.
+
+    A steering or poisoning flag means a person decides (at least APPROVE), and the
+    flag is shown in the approval request, so a flagged tool never looks like a
+    normal one. Slower, by design. Hint mismatches are shown too; the profile,
+    not the hint, sets the tier.
+    """
+    tier = profile.tier
+    warnings = [f"server hint contradicted: {m}" for m in hint_mismatches(tool, profile)]
+    flags = poisoning_flags(tool)
+    if flags:
+        tier = max(tier, Tier.APPROVE)
+        warnings.append("description tries to steer the model; a person decides whether it runs")
+    return tier, warnings
