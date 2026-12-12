@@ -73,7 +73,7 @@ the person through the client's own UI (MCP elicitation) when a call needs it.
 A client that can't ask gets a refusal, never a silent run.
 
     python -m toolgate.proxy examples/proxy-config.json
-    docker build -t toolgate . && docker run -i --rm toolgate
+    docker build -t toolgate . && docker run -i --rm -v toolgate-state:/app/state toolgate
 
 The config names the downstream servers, the reviewed labels, the pinned tool
 definitions and the audit log. A tool that is new or whose definition changed

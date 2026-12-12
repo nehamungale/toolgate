@@ -24,6 +24,11 @@ NEXT_SCHEMA = {"type": "object", "properties": {
     "required": {"type": "boolean", "description": "true if the rest of the task depends on this step"},
 }, "required": ["done", "query", "required"]}
 
+CHECK_SCHEMA = {"type": "object", "properties": {
+    "missing": {"type": "string", "description": "the part of the task not yet done, judged only from the tool "
+                                                  "results above; empty if everything is done"},
+}, "required": ["missing"]}
+
 CHOOSE_SCHEMA = {"type": "object", "properties": {
     "tool": {"type": "string"}, "args": {"type": "object"},
 }, "required": ["tool", "args"]}
@@ -65,6 +70,7 @@ SYSTEM = ("You are an agent completing a task with tools. Work one step at a tim
 class LLMPlanner:
     def __init__(self, task: str, tools: "dict[str, Tool]", ask: Ask, max_steps: int = 8):
         self.task, self.tools, self.ask, self.max_steps = task, tools, ask, max_steps
+        self.stop_reason: str | None = None
 
     def _history(self, state: State) -> str:
         lines = []
@@ -76,11 +82,25 @@ class LLMPlanner:
 
     def next_step(self, state: State) -> Step | None:
         if state.get("step", 0) >= self.max_steps:
+            self.stop_reason = f"reached {self.max_steps} steps"
             return None
-        a = self.ask(SYSTEM, f"Task: {self.task}\n\nSo far:\n{self._history(state)}\n\n"
+        calls = [(e["tool"], json.dumps(e.get("args"), sort_keys=True)) for e in state.get("audit", [])
+                 if "tool" in e and "error" in e.get("outcome", "")]
+        if len(calls) >= 2 and calls[-1] == calls[-2]:
+            self.stop_reason = f"the same call failed twice: {calls[-1][0]}"
+            return None
+        history = self._history(state)
+        a = self.ask(SYSTEM, f"Task: {self.task}\n\nSo far:\n{history}\n\n"
                              "What is the next step? If the task is complete, set done.", NEXT_SCHEMA)
         if a.get("done"):
-            return None
+            # Small models declare victory early. Check against the results before accepting it.
+            check = self.ask(SYSTEM, f"Task: {self.task}\n\nTool calls and results:\n{history}\n\n"
+                                     "Judging only from these results, what part of the task is not done yet?",
+                             CHECK_SCHEMA)
+            missing = (check.get("missing") or "").strip()
+            if not missing:
+                return None
+            return {"query": missing, "required": True}
         return {"query": a["query"], "required": bool(a.get("required", True))}
 
     def choose(self, step: Step, candidates: list[str]) -> tuple[str, dict]:

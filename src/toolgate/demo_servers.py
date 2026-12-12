@@ -56,7 +56,9 @@ def workspace() -> MCPServer:
     @mcp.tool(annotations={"readOnlyHint": True})
     def list_dir(path: str = ".") -> str:
         """List the files in a workspace folder."""
-        return "\n".join(sorted(x.name for x in _inside(path).iterdir()))
+        folder = _inside(path)
+        folder.mkdir(parents=True, exist_ok=True)
+        return "\n".join(sorted(x.name for x in folder.iterdir())) or "(empty)"
 
     return mcp
 

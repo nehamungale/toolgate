@@ -114,19 +114,25 @@ class Gatekeeper:
                                    approval_state(tool_id, args, d))
                 self.reviews.note_asked(tool)
                 if answer.get("pin") and answer.get("approve"):
-                    self.reviews.pin(tool)
-                    logged["pinned"] = True
+                    try:
+                        self.reviews.pin(tool)
+                        logged["pinned"] = True
+                    except OSError as exc:  # e.g. a read-only pins file: pinned for this session only
+                        logged["pinned"] = f"this session only; could not save: {exc.strerror}"
             if not answer.get("approve"):
-                self.audit.write(logged | {"outcome": "denied by person"})
-                return _text(f"Toolgate: a person refused {tool_id}. Do not retry it; find another way or stop.",
+                who = "refused: no one could be asked" if not can_ask else "denied by person"
+                self.audit.write(logged | {"outcome": who})
+                reason = ("no one could be asked, and the unattended setting doesn't allow it" if not can_ask
+                          else "a person refused it")
+                return _text(f"Toolgate: {tool_id} was not run: {reason}. Do not retry it; find another way or stop.",
                              error=True)
             if answer.get("always") and d.tier == Tier.APPROVE and d.tier == d.tool_tier:
                 self.approvals[tool_id] = d.definition_hash
         result = await self.clients[tool.server].call_tool(tool.name, args)
         text = "\n".join(c.text for c in result.content if getattr(c, "text", None) is not None)
         self.flow = observe(self.flow, tool_id, d.profile, d.data, d.reach, text)
-        self.audit.write(logged | {"outcome": "ran" if d.tier < Tier.APPROVE or ok else "ran after approval",
-                                   "error": bool(result.is_error)})
+        outcome = "ran" if d.tier < Tier.APPROVE or ok else "ran after approval"
+        self.audit.write(logged | {"outcome": outcome + (" (the tool returned an error)" if result.is_error else "")})
         return result
 
 

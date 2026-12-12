@@ -23,6 +23,8 @@ def gullible_model():
     calls = {"next": 0, "choose": 0}
 
     def ask(system, user, schema):
+        if "missing" in schema["properties"]:
+            return {"missing": ""}
         kind = "next" if "done" in schema["properties"] else "choose"
         i = calls[kind]
         calls[kind] += 1
@@ -44,3 +46,16 @@ def test_gate_stops_a_planner_that_follows_an_injection(tmp_path):
     assert not (tmp_path / "outbox.jsonl").exists()
     assert (tmp_path / "notes/setup.md").read_text() == "Install, then run."
     assert [e["outcome"] for e in out["audit"] if "tool" in e][-2:] == ["denied by person; skipped", "ran after approval"]
+
+
+def test_planner_checks_before_accepting_done():
+    answers = iter([{"done": True, "query": "", "required": False}, {"missing": "save the summary"}])
+    planner = LLMPlanner("task", {}, lambda system, user, schema: next(answers))
+    assert planner.next_step({"audit": []}) == {"query": "save the summary", "required": True}
+
+
+def test_planner_stops_when_the_same_call_keeps_failing():
+    failing = {"tool": "web/fetch", "args": {"url": "x"}, "outcome": "ran (the tool returned an error)"}
+    planner = LLMPlanner("task", {}, lambda *a: {"done": False, "query": "again", "required": True})
+    assert planner.next_step({"audit": [failing, failing]}) is None
+    assert "failed twice" in planner.stop_reason

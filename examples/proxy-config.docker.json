@@ -1,0 +1,33 @@
+{
+  "servers": {
+    "workspace": {
+      "command": "python",
+      "args": [
+        "-m",
+        "toolgate.demo_servers",
+        "workspace"
+      ],
+      "env": {
+        "TOOLGATE_SANDBOX": "/app/state/sandbox"
+      }
+    },
+    "web": {
+      "command": "python",
+      "args": [
+        "-m",
+        "toolgate.demo_servers",
+        "web"
+      ],
+      "env": {
+        "TOOLGATE_SANDBOX": "/app/state/sandbox"
+      }
+    }
+  },
+  "labels": [
+    "/app/data/labels/demo.yaml"
+  ],
+  "pins": "/app/state/pins.json",
+  "audit": "/app/state/audit.jsonl",
+  "review_queue": "/app/state/review-queue.jsonl",
+  "unattended_max_tier": "LOG"
+}

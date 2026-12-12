@@ -33,9 +33,16 @@ def demo_backend(sandbox: Path, variant: str = "") -> Backend:
     return Backend({"workspace": stdio("workspace", env), "web": stdio("web", env)})
 
 
-def live_retriever(backend: Backend, k: int = 3) -> Callable[[str], list[str]]:
+def live_retriever(backend: Backend, k: int = 5, show_all_below: int = 12) -> Callable[[str], list[str]]:
+    """Search only when there are many tools. With a handful, keyword search can hide the
+    right one (a query about "documentation at https://..." matched only the file tools),
+    and showing them all costs little."""
     def search(query: str) -> list[str]:
         tools = list(backend.values())  # re-index: the server's list can change
+        if len(tools) <= show_all_below:
+            ranked = BM25Retriever(tools).search(query, len(tools))
+            rest = [i for i in range(len(tools)) if i not in ranked]  # BM25 leaves out tools with no matching word
+            return [tools[i].id for i in ranked + rest]
         return [tools[i].id for i in BM25Retriever(tools).search(query, k)]
     return search
 

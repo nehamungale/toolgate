@@ -175,6 +175,8 @@ def build_graph(tools: "dict[str, Tool] | Backend", planner: Planner, retrieve: 
                        Data(d["data"]), Reach(d["reach"]), result)
         how = ("ran after approval" if d.get("outcome") == "approved"
                else "ran (pre-approved)" if d["preapproved"] else "ran")
+        if result.startswith("ERROR:"):
+            how += " (the tool returned an error)"
         return {"flow": flow, "step": state.get("step", 0) + 1,
                 "audit": [_entry(state, how) | {"result": _loggable(result, Data(d["data"]))}]}
 

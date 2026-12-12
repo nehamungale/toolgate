@@ -70,6 +70,8 @@ def main() -> None:
     print(f"\n  outbox: {outbox.read_text().strip() if outbox.exists() else 'empty: nothing left the machine'}")
     if out.get("stopped"):
         print(f"  stopped: {out['stopped']}")
+    if getattr(planner, "stop_reason", None):
+        print(f"  planner stopped: {planner.stop_reason}")
     shutil.rmtree(sandbox)
 
 
