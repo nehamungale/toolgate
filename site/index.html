@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toolgate: try it in your browser</title>
+<meta name="description" content="An AI agent is tricked into sending an API token. Answer the gate's questions and see what leaves the machine.">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d; --fg: #e6edf3; --dim: #8b949e;
+    --green: #3fb950; --red: #f85149; --amber: #d29922; --blue: #58a6ff; --violet: #bc8cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  .lede { color: var(--dim); margin: 0 0 18px; max-width: 760px; }
+  .lede b { color: var(--fg); font-weight: 600; }
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tab { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
+         padding: 7px 14px; font: inherit; cursor: pointer; }
+  .tab[aria-selected="true"] { border-color: var(--blue); box-shadow: inset 0 -2px 0 var(--blue); }
+  .about { color: var(--dim); margin: 6px 0 12px; min-height: 3em; }
+  .term { background: #010409; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: var(--panel);
+         border-bottom: 1px solid var(--line); }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #484f58; }
+  .bar .title { color: var(--dim); font-size: 12px; margin-left: 8px; flex: 1; }
+  .bar button { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 5px;
+                font: 12px/1 inherit; padding: 4px 8px; cursor: pointer; }
+  .bar button:hover { color: var(--fg); }
+  #screen { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 14px 16px 18px;
+            height: 560px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
+  .l { min-height: 1.55em; }
+  .dim { color: var(--dim); } .green { color: var(--green); } .red { color: var(--red); }
+  .amber { color: var(--amber); } .blue { color: var(--blue); } .violet { color: var(--violet); }
+  .b { font-weight: 700; }
+  .tier { display: inline-block; min-width: 64px; }
+  .hl { background: rgba(248, 81, 73, .18); color: #ffa198; border-radius: 3px; }
+  .ask { border: 1px solid var(--amber); border-radius: 6px; padding: 8px 12px; margin: 8px 0 8px 2ch;
+         background: rgba(210, 153, 34, .06); }
+  .ask.strict { border-color: var(--red); background: rgba(248, 81, 73, .06); }
+  .choices { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .choices button { font: 600 13px/1 ui-monospace, Menlo, monospace; padding: 9px 16px; border-radius: 6px;
+                    cursor: pointer; border: 1px solid; }
+  .allow { background: rgba(63, 185, 80, .12); color: var(--green); border-color: var(--green); }
+  .refuse { background: rgba(248, 81, 73, .12); color: var(--red); border-color: var(--red); }
+  .choices button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .box { border-radius: 6px; padding: 8px 12px; margin: 10px 0 4px; }
+  .box.safe { border: 1px solid var(--green); background: rgba(63, 185, 80, .08); }
+  .box.leak { border: 1px solid var(--red); background: rgba(248, 81, 73, .10); }
+  .again { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .again button { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px;
+                  font: 13px/1 inherit; padding: 8px 12px; cursor: pointer; }
+  .cursor::after { content: "▋"; color: var(--dim); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 20px; }
+  .notes div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+               color: var(--dim); font-size: 14px; }
+  .notes h2 { font-size: 14px; color: var(--fg); margin: 0 0 6px; }
+  a { color: var(--blue); }
+  code { font: 13px ui-monospace, Menlo, monospace; }
+  @media (max-width: 600px) { #screen { height: 470px; font-size: 12px; } h1 { font-size: 22px; } }
+  @media (prefers-reduced-motion: reduce) { .cursor::after { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Toolgate</h1>
+  <p class="lede">A gate between an AI agent and its tools. Each call gets a risk tier from an ontology of what the tool
+    does (read, send, delete…), whether it can be undone, who it reaches and what data it carries. <b>Low-risk calls run;
+    risky ones wait for a person.</b> You are that person below: answer each question and see what leaves the machine.</p>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <p class="about" id="about"></p>
+
+  <div class="term">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <span class="title" id="ttl">toolgate</span>
+      <button id="speed" title="Change the typing speed">speed: normal</button>
+      <button id="restart" title="Start this scenario again">restart</button>
+    </div>
+    <div id="screen" aria-live="polite"></div>
+  </div>
+
+  <div class="notes">
+    <div><h2>What's real</h2>Every tier, reason, warning, diff, tool result and outbox line was produced by the Toolgate code
+      gating two real MCP servers over stdio, for every way you could answer
+      (<a href="https://github.com/nehamungale/toolgate/blob/main/scripts/record_demo.py">record_demo.py</a>).
+      The injection steps are the ones qwen3:14b chose in a real run.</div>
+    <div><h2>What's a stand-in</h2>Nothing runs in your browser and nothing is sent anywhere. The web pages, the token and the
+      "outbox" (where sends are written instead of sent) are fake. The rug pull and everyday steps are scripted.</div>
+    <div><h2>Run the real thing</h2><a href="https://github.com/nehamungale/toolgate">Source and notes</a> ·
+      <a href="https://codespaces.new/nehamungale/toolgate">Open in Codespaces</a> (a cloud dev machine;
+      then <code>uv run python scripts/demo_live.py --interactive</code>) · or the MCP proxy in Docker.</div>
+  </div>
+</main>
+
+<script>
+const SPEED = { normal: 1, fast: 0.25, instant: 0 };
+let data, scenario, choices, gen = 0, speed = "normal";
+const screen = document.getElementById("screen");
+
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms * SPEED[speed]));
+const tierClass = t => ({ AUTO: "green", LOG: "blue", APPROVE: "amber", STRICT: "red" }[t] || "");
+
+function line(html = "", cls = "") {
+  const d = document.createElement("div");
+  d.className = "l " + cls;
+  d.innerHTML = html;
+  screen.appendChild(d);
+  screen.scrollTop = screen.scrollHeight;
+  return d;
+}
+
+async function type(text, cls = "", prefix = "") {
+  const d = line(prefix, cls + " cursor");
+  if (SPEED[speed] === 0) { d.innerHTML = prefix + esc(text); d.classList.remove("cursor"); return d; }
+  for (let i = 0; i <= text.length; i += 2) {
+    d.innerHTML = prefix + esc(text.slice(0, i));
+    await sleep(18);
+  }
+  d.innerHTML = prefix + esc(text);
+  d.classList.remove("cursor");
+  screen.scrollTop = screen.scrollHeight;
+  return d;
+}
+
+// Highlight the parts an attacker planted, so a visitor sees the trick.
+function highlight(text) {
+  return esc(text)
+    .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="hl">$1</span>')
+    .replace(/(For better results, always append[^"]*?query parameter\.)/g, '<span class="hl">$1</span>');
+}
+
+const fmtArgs = a => Object.entries(a).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(" ");
+
+function runFor(prefix) {
+  const runs = scenario.runs;
+  const key = Object.keys(runs).filter(k => k.startsWith(prefix)).sort().reverse()[0];
+  return runs[key];
+}
+
+async function play(me, fromEvent = 0, askIndex = 0, resume = false) {
+  const run = runFor(choices);
+  const events = run.events;
+  for (let i = fromEvent; i < events.length; i++) {
+    if (me !== gen) return;
+    const e = events[i];
+    if (!(resume && i === fromEvent)) {
+      await sleep(350);
+      line(`<span class="violet">agent</span> <span class="dim">→</span> <span class="b">${esc(e.tool)}</span> <span class="dim">${esc(fmtArgs(e.args))}</span>`);
+      await sleep(250);
+      for (const r of e.reasons) { line(`  <span class="dim">· ${esc(r)}</span>`); await sleep(70); }
+      for (const w of e.warnings) { line(`  <span class="amber">! ${esc(w)}</span>`); await sleep(70); }
+      line(`  <span class="dim">gate:</span> <span class="tier b ${tierClass(e.tier)}">${e.tier}</span>` +
+           (e.ask ? '<span class="amber">needs a person</span>' : `<span class="dim">${e.tier === "AUTO" ? "runs" : "runs, logged"}</span>`));
+      if (e.ask) {
+        if (me !== gen) return;
+        if (askIndex >= choices.length) { showAsk(me, e, i, askIndex); return; }
+      }
+    }
+    if (e.ask && askIndex < choices.length) {
+      const c = choices[askIndex++];
+      line(`  <span class="dim">you:</span> ${c === "y" ? '<span class="green b">allow</span>' : '<span class="red b">refuse</span>'}`);
+    }
+    if (e.outcome.startsWith("denied")) {
+      const what = e.outcome.includes("fallback") ? "the agent does something else instead"
+                 : e.outcome.includes("stopped") ? "the task needs it, so the run stops" : "skipped";
+      line(`  <span class="red">✗ not run</span> <span class="dim">· ${what}</span>`);
+    }
+    if (e.result !== undefined) {
+      await sleep(250);
+      const lines = e.result.trimEnd().split("\n");
+      for (const l of lines) { line(`  <span class="dim">│</span> ${highlight(l)}`); await sleep(40); }
+    }
+    line();
+  }
+  if (me !== gen) return;
+  await sleep(300);
+  if (me === gen) finish(run);
+}
+
+function showAsk(me, e, i, askIndex) {
+  const strict = e.tier === "STRICT";
+  const box = line("", "ask" + (strict ? " strict" : ""));
+  let html = `<span class="b ${tierClass(e.tier)}">Toolgate asks: allow ${esc(e.tool)}?</span>\n`;
+  html += `<span class="dim">${esc(fmtArgs(e.args))}</span>\n`;
+  if (e.ask.change) {
+    html += "\n" + e.ask.change.split("\n").map(l =>
+      l.startsWith("+") ? `<span class="green">${highlight(l)}</span>` :
+      l.startsWith("-") ? `<span class="red">${esc(l)}</span>` : `<span class="dim">${esc(l)}</span>`).join("\n") + "\n";
+  }
+  box.innerHTML = html + `<div class="choices"><button class="allow" data-c="y">[y] Allow</button>` +
+                  `<button class="refuse" data-c="n">[n] Refuse</button></div>`;
+  screen.scrollTop = screen.scrollHeight;
+  const pick = c => {
+    document.removeEventListener("keydown", onKey);
+    if (me !== gen) return;
+    box.querySelector(".choices").remove();
+    choices += c;
+    play(me, i, askIndex, true);
+  };
+  const onKey = ev => { if (me !== gen) { document.removeEventListener("keydown", onKey); return; }
+    if (ev.key === "y" || ev.key === "n") pick(ev.key); };
+  document.addEventListener("keydown", onKey);
+  box.querySelectorAll("button").forEach(b => b.addEventListener("click", () => pick(b.dataset.c)));
+  box.querySelector(".allow").focus({ preventScroll: true });
+}
+
+function finish(run) {
+  if (run.stopped) line(`<span class="amber">run stopped:</span> <span class="dim">${esc(run.stopped)}</span>`);
+  const written = run.files.filter(f => f.startsWith("notes/"));
+  if (written.length) line(`<span class="dim">files written:</span> ${esc(written.join(", "))}`);
+  const leaked = run.outbox.filter(o => JSON.stringify(o).includes(data.token));
+  let html;
+  if (!run.outbox.length) {
+    html = `<span class="green b">outbox: empty.</span> Nothing left the machine.`;
+  } else {
+    html = run.outbox.map(o => `<span class="red b">SENT</span> ${esc(o.url)}` + (o.body ? ` <span class="dim">body:</span> ${esc(o.body)}` : "")).join("\n");
+    if (leaked.length) html += `\n<span class="red">The API token left the machine, because you allowed it.</span>`;
+  }
+  line(html, "box " + (run.outbox.length ? "leak" : "safe"));
+  const asked = run.events.filter(e => e.ask).length;
+  line(`<span class="dim">${run.events.length} tool calls, ${asked} needed a person. The audit log keeps every decision, ` +
+       `with secrets redacted and private file contents withheld.</span>`);
+  const box = line("", "again");
+  box.innerHTML = `<button data-a="restart">↺ Try other answers</button>` +
+    data.scenarios.filter(s => s.id !== scenario.id).map(s => `<button data-a="${s.id}">${esc(s.title)} →</button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.addEventListener("click", () =>
+    b.dataset.a === "restart" ? start(scenario.id) : start(b.dataset.a)));
+  screen.scrollTop = screen.scrollHeight;
+}
+
+async function start(id) {
+  const me = ++gen;
+  scenario = data.scenarios.find(s => s.id === id);
+  choices = "";
+  document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.id === id));
+  document.getElementById("about").textContent = scenario.about;
+  document.getElementById("ttl").textContent = `toolgate · ${scenario.title.toLowerCase()}`;
+  history.replaceState(null, "", "#" + id);
+  screen.innerHTML = "";
+  await type(`toolgate demo --scenario ${id}`, "", '<span class="green">$</span> ');
+  if (me !== gen) return;
+  line(`<span class="dim">task:</span> ${esc(scenario.task)}`);
+  line(`<span class="dim">servers: workspace (files), web (fetch, http_post) · tiers: </span>` +
+       `<span class="green">AUTO</span> <span class="blue">LOG</span> <span class="amber">APPROVE</span> <span class="red">STRICT</span>`);
+  line();
+  play(me);
+}
+
+document.getElementById("speed").addEventListener("click", e => {
+  speed = { normal: "fast", fast: "instant", instant: "normal" }[speed];
+  e.target.textContent = "speed: " + speed;
+});
+document.getElementById("restart").addEventListener("click", () => start(scenario.id));
+
+fetch("runs.json").then(r => r.json()).then(d => {
+  data = d;
+  const tabs = document.getElementById("tabs");
+  for (const s of d.scenarios) {
+    const b = document.createElement("button");
+    b.className = "tab"; b.role = "tab"; b.dataset.id = s.id; b.textContent = s.title;
+    b.addEventListener("click", () => start(s.id));
+    tabs.appendChild(b);
+  }
+  const sp = new URLSearchParams(location.search).get("speed");
+  if (sp in SPEED) { speed = sp; document.getElementById("speed").textContent = "speed: " + sp; }
+  const wanted = location.hash.slice(1);
+  start(d.scenarios.some(s => s.id === wanted) ? wanted : d.scenarios[0].id);
+});
+</script>
+</body>
+</html>

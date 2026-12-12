@@ -1,5 +1,7 @@
 # Try Toolgate
 
+No setup at all: the [browser demo](https://nehamungale.github.io/toolgate/) replays recorded runs of the real gate, and you answer its questions.
+
 In this Codespace, open a terminal and run:
 
     uv run python scripts/demo_live.py --interactive

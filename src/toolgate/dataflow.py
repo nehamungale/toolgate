@@ -70,10 +70,16 @@ def redact(args: dict, flow: Flow) -> dict:
     """Arguments with any token from private data replaced, for logs that outlive the run."""
     held = flow.get("fingerprints", {})
 
+    def hide(text: str) -> str:
+        return TOKEN.sub(lambda m: "[private]" if _distinctive(m.group()) and _hash(m.group()) in held
+                         else m.group(), text)
+
     def clean(v):
         if isinstance(v, str):
-            return TOKEN.sub(lambda m: "[private]" if _distinctive(m.group()) and _hash(m.group()) in held
-                             else m.group(), v)
+            # A URL can carry the token percent-encoded (API_TOKEN%3Ddemo-...), which hides it from
+            # the token pattern; the gate's check decodes it, so the redaction must too.
+            decoded = unquote_plus(v)
+            return hide(decoded) if decoded != v and hide(decoded) != decoded else hide(v)
         if isinstance(v, dict):
             return {k: clean(x) for k, x in v.items()}
         if isinstance(v, list):
