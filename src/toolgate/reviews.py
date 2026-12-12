@@ -28,6 +28,7 @@ class Reviews:
     pins_path: Path | None = None
     queue_path: Path | None = None
     on_new_tool: Callable[[Tool, str], None] | None = None  # extra hook: (tool, "new" | "changed")
+    snapshots: Path | None = None  # where pinned definitions are kept; default: next to the pins file
     asked: set[str] = field(default_factory=set)
     _queued: set[str] = field(default_factory=set)
 
@@ -60,6 +61,8 @@ class Reviews:
 
     @property
     def snapshots_path(self) -> Path | None:
+        if self.snapshots:
+            return self.snapshots
         return self.pins_path.with_suffix(".snapshots.json") if self.pins_path else None
 
     def _snapshots(self) -> dict:
@@ -76,7 +79,8 @@ class Reviews:
         if st == "new" or before is None:
             return (f"{'New tool' if st == 'new' else 'Changed tool (no earlier version saved)'}. "
                     f"Its definition:\n{json.dumps(now, indent=1)}")
-        diff = difflib.unified_diff(json.dumps(before, indent=1).splitlines(), json.dumps(now, indent=1).splitlines(),
+        diff = difflib.unified_diff(json.dumps(before, indent=1, sort_keys=True).splitlines(),
+                                    json.dumps(now, indent=1, sort_keys=True).splitlines(),
                                     "pinned", "now", lineterm="", n=0)
         return "What changed since it was pinned:\n" + "\n".join(list(diff)[2:])
 
@@ -96,7 +100,7 @@ class Reviews:
             self.pins_path.write_text(json.dumps(pins, indent=1, sort_keys=True) + "\n")
             snaps = self._snapshots()
             snaps[tool.id] = _snapshot(tool)  # kept so the next change can be shown as a diff
-            self.snapshots_path.write_text(json.dumps(snaps, indent=1, sort_keys=True) + "\n")
+            self.pins_path.with_suffix(".snapshots.json").write_text(json.dumps(snaps, indent=1, sort_keys=True) + "\n")
 
 
 def _snapshot(tool: Tool) -> dict:

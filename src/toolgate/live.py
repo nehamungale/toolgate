@@ -52,7 +52,8 @@ def run_live(backend: Backend, planner: Planner, answer: Callable[[dict], dict],
     """Run a session against live servers; `answer` plays the person at each approval."""
     classifier = classifier or Classifier(load_label_profiles(("data/labels/demo.yaml",)), pins=load_pins(DEMO_PINS),
                                           require_pins=True)
-    reviews = reviews or Reviews(classifier)
+    # Pins aren't written from the demo; the reviewed snapshots are read to show what changed.
+    reviews = reviews or Reviews(classifier, snapshots=DEMO_PINS.with_suffix(".snapshots.json"))
     reviews.seen(backend.values())  # the review hook: queue every new or changed tool
     graph = build_graph(backend, planner, live_retriever(backend), backend.call, classifier,
                         checkpointer=checkpointer or InMemorySaver(), reviews=reviews)
