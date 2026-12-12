@@ -90,9 +90,27 @@ out AUTO or LOG: the errors a person never gets to catch.
   that matters is the last bold row, and only the rules get it to zero.
 - **The rules stay the classifier.** A model could still help as a second
   opinion that can only raise a tier, never lower it.
+- **A cascade fixes the safety gap but not the accuracy.** n's idea: run the
+  fast pass, then re-check whatever it would let through. Without labels you
+  can't tell which low ratings are wrong, so the second pass re-checks every
+  AUTO or LOG rating: 22 of 47 tools. Computed from the cached runs:
+
+| | Tier correct | Would run without asking | Would ask needlessly | Model time |
+|---|---|---|---|---|
+| Thinking off only | 28/47 | 3 | 7 | ~2 min |
+| Thinking on only | 20/47 | 2 | 18 | ~23 min |
+| Off, then thinking on for AUTO/LOG | 21/47 | 0 | 18 | ~12 min |
+| Off, then rules for AUTO/LOG | 31/47 | 0 | 7 | ~2 min |
+| Rules only | 36/47 | 0 | 0 | none |
+
+  The thinking pass catches the 3 misses but raises safe tools like the weather
+  lookup to approval. Too many needless prompts is a safety problem too: people
+  start approving without reading. The structure is right; the better second
+  checker here is the rules. (`eval_risk.py --cascade`.)
 - **Keep the claim narrow:** one model, one prompt, 47 tools, one run each.
-  Next steps if revisited: a prompt that defines the door with examples, scored
-  on tools the examples don't include, and Claude as a comparison.
+  And the rules may be flattered: they were written alongside these labels.
+  The fair test is a held-out set of tools labelled before anyone looks at the
+  rules' or the model's answers.
 
 **Description checks find steering, not attacks.** 10 of 525 descriptions use
 model-directed language like "you must always call this". None looks

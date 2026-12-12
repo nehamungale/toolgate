@@ -3,6 +3,7 @@
     uv run python scripts/eval_risk.py            # rules classifier + checks
     uv run python scripts/eval_risk.py --llm      # also Claude (needs ANTHROPIC_API_KEY)
     uv run python scripts/eval_risk.py --llm --provider ollama --model qwen3:14b   # local model
+    uv run python scripts/eval_risk.py --cascade --model qwen3:14b   # combine fast and slow passes (Ollama)
 
 Writes docs/risk-eval.json.
 """
@@ -47,24 +48,59 @@ def hints_tier(annotations: dict | None) -> Tier | None:
 
 def score(name: str, classify, tools: dict, labels: dict) -> dict:
     per_field = {f: 0 for f in FIELDS}
-    tier_ok, under, over = 0, [], []
+    tier_ok, under, over, unasked, needless = 0, [], [], [], []
     for tid, row in labels.items():
         predicted = classify(tools[tid])
-        for f in FIELDS:
-            per_field[f] += getattr(predicted, f).value == row[f]
-        want = Tier[row["tier"]]
-        if predicted.tier == want:
-            tier_ok += 1
-        elif predicted.tier < want:
-            under.append({"id": tid, "predicted": predicted.tier.name, "labelled": want.name})
+        if isinstance(predicted, Tier):  # combined strategies give a tier only
+            got = predicted
         else:
-            over.append({"id": tid, "predicted": predicted.tier.name, "labelled": want.name})
+            got = predicted.tier
+            for f in FIELDS:
+                per_field[f] += getattr(predicted, f).value == row[f]
+        want = Tier[row["tier"]]
+        if got <= Tier.LOG < want:
+            unasked.append(tid)
+        if want <= Tier.LOG < got:
+            needless.append(tid)
+        if got == want:
+            tier_ok += 1
+        elif got < want:
+            under.append({"id": tid, "predicted": got.name, "labelled": want.name})
+        else:
+            over.append({"id": tid, "predicted": got.name, "labelled": want.name})
     n = len(labels)
     result = {"tools": n, **{f"{f}_accuracy": per_field[f] / n for f in FIELDS}, "tier_accuracy": tier_ok / n,
-              "under_classified": under, "over_classified": over}
-    print(f"{name}: tier {tier_ok}/{n}, under {len(under)}, over {len(over)}, "
-          + ", ".join(f"{f} {per_field[f]}/{n}" for f in FIELDS))
+              "under_classified": under, "over_classified": over, "would_run_without_asking": unasked,
+              "asks_needlessly": needless}
+    print(f"{name}: tier {tier_ok}/{n}, under {len(under)}, over {len(over)}, run-without-asking {len(unasked)}, asks-needlessly {len(needless)}"
+          + ("" if not any(per_field.values()) else ", " + ", ".join(f"{f} {per_field[f]}/{n}" for f in FIELDS)))
     return result
+
+
+def cascade(tools: dict, labels: dict, model: str) -> dict:
+    """Ways to combine a fast pass with something slower or stricter. An LLM may only raise a tier.
+
+    Second-pass cost is counted as the share of tools that need the slow pass.
+    """
+    fast = lambda t: llm_profile(t, "ollama", model, think=False)  # noqa: E731
+    slow = lambda t: llm_profile(t, "ollama", model, think=True)  # noqa: E731
+    second_pass = [tid for tid in labels if fast(tools[tid]).tier <= Tier.LOG]
+
+    def fast_then_slow(t):  # re-check only what the fast pass would let through without asking
+        f = fast(t).tier
+        return max(f, slow(t).tier) if f <= Tier.LOG else f
+
+    def fast_then_rules(t):
+        f = fast(t).tier
+        return max(f, rules_profile(t).tier) if f <= Tier.LOG else f
+
+    out = {"second_pass_share": len(second_pass) / len(labels)}
+    for name, fn in [("fast, then slow on low tiers", fast_then_slow),
+                     ("fast, then rules on low tiers", fast_then_rules),
+                     ("max(rules, fast)", lambda t: max(rules_profile(t).tier, fast(t).tier))]:
+        out[name] = score(name, fn, tools, labels)
+    print(f"second pass needed for {len(second_pass)}/{len(labels)} tools")
+    return out
 
 
 def main() -> None:
@@ -73,6 +109,8 @@ def main() -> None:
     p.add_argument("--provider", choices=["anthropic", "ollama"], default="anthropic")
     p.add_argument("--model", default=None, help="defaults: claude-sonnet-5-5 / qwen3:14b")
     p.add_argument("--no-think", action="store_true", help="ollama: turn off the model's thinking step")
+    p.add_argument("--cascade", action="store_true",
+                   help="ollama: compare ways of combining the fast (no-think) pass, the slow pass and the rules")
     args = p.parse_args()
 
     tools = {t.id: t for t in load_tools()}
@@ -91,6 +129,9 @@ def main() -> None:
         out["llm"] = score(name, lambda t: llm_profile(t, args.provider, args.model, think), tools, labels)
         out["llm"] |= {"provider": args.provider, "model": model, "thinking": think,
                        "seconds": round(time.perf_counter() - t0, 1)}
+
+    if args.cascade:
+        out["cascade"] = cascade(tools, labels, args.model or DEFAULT_MODELS["ollama"])
 
     # Trusting MCP hints, on the labelled tools that declare any.
     declared = [(tid, hints_tier(tools[tid].annotations), Tier[row["tier"]])
@@ -119,6 +160,12 @@ def main() -> None:
     for f in flagged:
         print("  ", f["id"], "::", f["excerpt"][:100])
 
+    if args.cascade:
+        model = args.model or DEFAULT_MODELS["ollama"]
+        target = ROOT / "docs" / f"risk-eval-cascade-{model.replace(':', '-')}.json"
+        target.write_text(json.dumps(out, indent=2, ensure_ascii=False))
+        print("wrote", target.relative_to(ROOT))
+        return
     target = ROOT / "docs" / ("risk-eval.json" if not args.llm else
                               f"risk-eval-{args.provider}-{model.replace(':', '-')}{'' if think else '-nothink'}.json")
     target.write_text(json.dumps(out, indent=2, ensure_ascii=False))
