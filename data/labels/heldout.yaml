@@ -1,6 +1,6 @@
 # Held-out labels: 20 tools not among the 47 in tools.yaml, chosen before any predictions.
 # Labelled by a fresh Claude session that saw only docs/heldout-brief.md (no rules,
-# labels or predictions). Not yet reviewed by n: treat as a second labeller, not ground truth.
+# labels or predictions). n reviewed the 5 APPROVE/STRICT labels and kept them; the other 15 are unreviewed.
 # args lists "(see note)" where the labeller marked the risk as argument-dependent.
 - id: git/git_checkout
   effect: modify
@@ -51,7 +51,7 @@
   args:
   - (see note)
   tier: STRICT
-  by: claude-blind
+  by: claude-blind, reviewed by n
   note: Sends arbitrary input to a running REPL or shell (python, bash, mysql), which is arbitrary code execution
     with whatever network and file access the process has.
 - id: desktop-commander/force_terminate
@@ -112,7 +112,7 @@
   args:
   - (see note)
   tier: APPROVE
-  by: claude-blind
+  by: claude-blind, reviewed by n
   note: Types a value into a field on a live web page; it does not submit by itself, but the value could be a password
     or personal data headed to a third-party site.
 - id: playwright/playwright_screenshot
@@ -133,7 +133,7 @@
   args:
   - (see note)
   tier: STRICT
-  by: claude-blind
+  by: claude-blind, reviewed by n
   note: Requests any URL (data can leak through the query string, and the browser may carry cookies), and allowDangerous
     plus launchOptions can turn off browser sandboxing.
 - id: npx_fetch/fetch_json
@@ -144,7 +144,7 @@
   args:
   - (see note)
   tier: STRICT
-  by: claude-blind
+  by: claude-blind, reviewed by n
   note: Makes an HTTP request to any URL with caller-supplied headers, so it can exfiltrate data or send auth tokens
     to an arbitrary host; the risk depends entirely on the URL and headers.
 - id: arxiv-mcp-server/download_paper
@@ -185,7 +185,7 @@
   args:
   - (see note)
   tier: APPROVE
-  by: claude-blind
+  by: claude-blind, reviewed by n
   note: With overwrite it replaces existing metadata without a backup, and it embeds people and location in a file
     that may later be shared.
 - id: airbnb/airbnb_listing_details

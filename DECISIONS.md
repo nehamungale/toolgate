@@ -2,7 +2,22 @@
 
 Short records of choices made while building, and why. Newest first.
 
-## Session 4 (planned): tool identity over time
+## Session 4: runtime
+
+- **Q1, asking after a private read:** only when the outgoing call contains
+  something from the private data (fingerprints of distinctive tokens, stored as
+  hashes). Backstop: a real send after private data and outside content still asks.
+- **Kind vs role, stated precisely (n):** a tool is a kind; only some tools can
+  play a role in a call (argument-dependent, a source of outside content, a way
+  out for private data). Roles are optional, as not every person is a student:
+  130 of 525 tools can play one, the other 395 keep a fixed tier. The tiers
+  themselves are ratings, not types.
+- **Q2, always-allow by arguments:** too complicated. Always-allow covers the tool
+  as it is, never a call raised by its arguments or the data flow.
+- **Q3, after a refusal:** stop if the step is needed for the rest; run the plan's
+  alternative if it has one; skip an optional step.
+
+## Session 4 plan: tool identity over time
 
 - **Approvals are keyed to a hash of the tool's definition**: server/tool +
   description + input schema + annotations. A changed definition voids the
@@ -13,10 +28,15 @@ Short records of choices made while building, and why. Newest first.
 
 ## Session 3: risk ontology
 
-**Classifier choice.** Keyword rules stay the classifier. qwen3:14b got 20/47
-tiers with thinking and 28/47 without, against the rules' 36/47, and let 2 and
-3 approval-needing tools run without asking (rules: 0). Accuracy alone would
-have picked thinking-off; the gate cares about the errors nobody catches.
+**Classifier choice (revised after the held-out test).** Keep the ontology.
+Neither the keyword rules nor qwen3:14b is good enough alone. Start with the
+cascade (thinking off, then rules), plus checks on each call.
+Why: on the 47 seen tools the rules scored 36/47 with nothing let through, but
+on 20 unseen, blind-labelled tools they scored 5/20 and let 4 of 5 risky tools
+run without asking. The cascade cut that to 1 with 8 needless asks. The tier
+rules applied to the blind labeller's own facts matched its tiers on 15/20, so
+the ontology carries over; the description-to-facts step is what overfit.
+First call: "Keyword rules stay the classifier" (36/47 vs qwen3 20/47 and 28/47).
 
 From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
 

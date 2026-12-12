@@ -1,0 +1,13 @@
+# Local Postgres for the LangGraph checkpointer (and pgvector for session 5).
+# Use: docker compose up -d, then
+#   export TOOLGATE_POSTGRES_URL=postgresql://postgres:toolgate-local@localhost:5432/toolgate
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: toolgate
+      POSTGRES_PASSWORD: toolgate-local  # local dev only
+    ports: ["5432:5432"]
+    volumes: [toolgate-pg:/var/lib/postgresql/data]
+volumes:
+  toolgate-pg:

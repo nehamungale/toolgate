@@ -18,6 +18,7 @@ class Tool:
     params: tuple[str, ...]
     category: str
     annotations: dict | None = None  # MCP hints as the server declares them
+    input_schema: str = ""  # the full JSON schema, canonical JSON: hashed into the tool's identity
 
     @property
     def id(self) -> str:
@@ -39,7 +40,8 @@ def load_tools(path: Path = DATA / "tools.json") -> list[Tool]:
     for entry in json.loads(path.read_text()):
         for server, block in entry["tools"].items():
             for t in block["tools"]:
-                props = (t.get("inputSchema") or {}).get("properties") or {}
+                schema = t.get("inputSchema") or {}
+                props = schema.get("properties") or {}
                 tools.append(Tool(
                     server=server,
                     name=t["name"],
@@ -47,6 +49,7 @@ def load_tools(path: Path = DATA / "tools.json") -> list[Tool]:
                     params=tuple(props),
                     category=entry.get("category", ""),
                     annotations=t.get("annotations"),
+                    input_schema=json.dumps(schema, sort_keys=True),
                 ))
     return tools
 

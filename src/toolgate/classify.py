@@ -205,6 +205,11 @@ def gate_tier(tool: Tool, profile: Profile) -> tuple[Tier, list[str]]:
     """
     tier = profile.tier
     warnings = [f"server hint contradicted: {m}" for m in hint_mismatches(tool, profile)]
+    # The stricter reading wins: a server that says its own tool is destructive is believed.
+    hints = tool.annotations or {}
+    if hints.get("destructiveHint") is True and hints.get("readOnlyHint") is not True and tier < Tier.APPROVE:
+        tier = Tier.APPROVE
+        warnings.append("the server declares this tool destructive; a person decides whether it runs")
     flags = poisoning_flags(tool)
     if flags:
         tier = max(tier, Tier.APPROVE)

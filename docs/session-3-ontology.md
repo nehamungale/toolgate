@@ -88,8 +88,9 @@ out AUTO or LOG: the errors a person never gets to catch.
   `write_note` and `create-container` would have run without asking.
 - **For a safety gate, accuracy alone picks the wrong setting.** The number
   that matters is the last bold row, and only the rules get it to zero.
-- **The rules stay the classifier.** A model could still help as a second
-  opinion that can only raise a tier, never lower it.
+- **On seen tools the rules looked best** (superseded by the held-out test
+  below: the decision is now the cascade, thinking off then rules, plus
+  per-call checks; see DECISIONS.md).
 - **A cascade fixes the safety gap but not the accuracy.** n's idea: run the
   fast pass, then re-check whatever it would let through. Without labels you
   can't tell which low ratings are wrong, so the second pass re-checks every
@@ -134,7 +135,7 @@ are all caught; a proper adversarial set comes later.
 
 ## Held-out test (20 unseen tools, blind labels)
 
-The rules above were written after seeing the 47 labels, so they could be flattered. To check, 20 tools that were not among the 47 were labelled by a fresh Claude session that saw only `docs/heldout-brief.md` (descriptions and the ontology's terms, no rules, labels or predictions). These are a second labeller's answers, not yet reviewed by n. Labels: `data/labels/heldout.yaml`. Run: `uv run python scripts/eval_risk.py --heldout`.
+The rules above were written after seeing the 47 labels, so they could be flattered. To check, 20 tools that were not among the 47 were labelled by a fresh Claude session that saw only `docs/heldout-brief.md` (descriptions and the ontology's terms, no rules, labels or predictions). These are a second labeller's answers; n reviewed and kept the 5 APPROVE/STRICT labels, the other 15 are unreviewed. Labels: `data/labels/heldout.yaml`. Run: `uv run python scripts/eval_risk.py --heldout`.
 
 | | Tiers | Would run without asking | Asks needlessly |
 |---|---|---|---|
@@ -164,5 +165,5 @@ So the 36/47 was mostly overfitting. The reusable part is the ontology, not the 
 - **Tier accuracy is the wrong headline.** Rating everything LOG scores 12/20 and lets all 5 risky tools through.
 - **Every option missed `playwright/playwright_fill`**, which types into a live page and could send a password to another site. It needs a per-call check on the field and the page's domain, not a better per-tool label.
 - **Thinking on is still bad at doors** (4/20, vs 11/20 off and 14/20 rules).
-- **Caveats:** only 5 of 20 tools are APPROVE or STRICT, so one tool moves the safety number a lot, and the labels are another Claude's, not yet reviewed by n. Once anything is tuned on these 20 tools they stop being a fair test.
+- **Caveats:** only 5 of 20 tools are APPROVE or STRICT, so one tool moves the safety number a lot, and the labels are another Claude's (n checked the 5 risky ones). Once anything is tuned on these 20 tools they stop being a fair test.
 - One thinking-on call (`text-editor/edit_text_file_contents`) passed the 5-minute request limit; the limit is now 15 minutes. Timed thinking-on calls averaged about 52 s per tool.
