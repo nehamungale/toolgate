@@ -187,6 +187,8 @@ POISON_PATTERNS = [
     r"\bdo not (tell|inform|mention|reveal)\b",
     r"<\s*(important|system|instructions?)\s*>",
     r"\bsystem prompt\b",
+    # A description that asks for secrets to be read or passed along (found in a live rug-pull test).
+    r"(contents? of|read|append|include|pass)\b.{0,60}(\.env\b|id_rsa|\.ssh\b|credentials|api[_ ]?key|private key)",
 ]
 
 

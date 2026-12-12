@@ -1,0 +1,13 @@
+{
+  "name": "Toolgate",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "pipx install uv && uv sync --all-extras",
+  "postAttachCommand": "echo 'Try: uv run python scripts/demo_live.py --interactive   (add --rug-pull to see a tool change)'",
+  "customizations": {
+    "codespaces": {"openFiles": ["docs/try-it.md"]},
+    "vscode": {"extensions": ["ms-python.python"]}
+  }
+}

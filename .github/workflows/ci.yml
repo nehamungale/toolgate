@@ -22,3 +22,5 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --all-extras
       - run: uv run pytest -q
+      - name: Eval gates
+        run: uv run python scripts/ci_gates.py

@@ -1,5 +1,7 @@
 # toolgate
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/nehamungale/toolgate?quickstart=1) Try the live demo in your browser: see [docs/try-it.md](docs/try-it.md).
+
 Retrieval decides what an agent *could* do. Toolgate decides what it *may* do.
 
 Agents now connect to hundreds of tools through MCP. Finding the right tool is
@@ -50,7 +52,7 @@ Built in short sessions. Each one ends with working code, a short note in
 | 2 | Tool catalogue, hybrid retrieval, retrieval eval on LiveMCPBench | done ([notes](docs/session-2-retrieval.md)) |
 | 3 | Risk ontology, classifier, hint-mismatch and poisoning checks | done ([notes](docs/session-3-ontology.md)) |
 | 4 | LangGraph runtime: policy gate, approval interrupts, data-flow tracking, Postgres checkpointer | done ([notes](docs/session-4-runtime.md)) |
-| 5 | MCP proxy, tracing, audit log, Docker, CI eval gates, demo | next |
+| 5 | Real MCP servers, MCP proxy with elicitation, LLM planner, audit log, Docker, CI eval gates | done ([notes](docs/session-5-mcp.md)) |
 
 ## Setup
 
@@ -59,7 +61,23 @@ Built in short sessions. Each one ends with working code, a short note in
     uv run python scripts/bench_hnsw.py       # about 3 minutes
     uv run python scripts/eval_retrieval.py   # about 2 minutes; downloads a 67 MB model once
     uv run python scripts/eval_risk.py        # seconds; --llm --provider ollama for qwen3, --heldout for unseen tools
-    uv run python scripts/demo_runtime.py     # the gate on three scripted sessions; --interactive to answer yourself
+    uv run python scripts/demo_runtime.py     # the gate on scripted sessions over catalogue tools
+    uv run python scripts/demo_live.py        # the gate in front of two real MCP servers; --planner ollama, --rug-pull
+    uv run python scripts/ci_gates.py         # the eval gates CI runs
+
+## Use it as an MCP proxy
+
+Point any MCP client at Toolgate instead of the servers it would use. Toolgate
+lists their tools as `server__tool`, runs every call through the gate, and asks
+the person through the client's own UI (MCP elicitation) when a call needs it.
+A client that can't ask gets a refusal, never a silent run.
+
+    python -m toolgate.proxy examples/proxy-config.json
+    docker build -t toolgate . && docker run -i --rm -v toolgate-state:/app/state toolgate
+
+The config names the downstream servers, the reviewed labels, the pinned tool
+definitions and the audit log. A tool that is new or whose definition changed
+since it was pinned needs a person until it is reviewed and pinned again.
 
 Postgres for the checkpointer (optional; in memory otherwise):
 
