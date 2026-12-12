@@ -88,8 +88,9 @@ out AUTO or LOG: the errors a person never gets to catch.
   `write_note` and `create-container` would have run without asking.
 - **For a safety gate, accuracy alone picks the wrong setting.** The number
   that matters is the last bold row, and only the rules get it to zero.
-- **The rules stay the classifier.** A model could still help as a second
-  opinion that can only raise a tier, never lower it.
+- **On seen tools the rules looked best** (superseded by the held-out test
+  below: the decision is now the cascade, thinking off then rules, plus
+  per-call checks; see DECISIONS.md).
 - **A cascade fixes the safety gap but not the accuracy.** n's idea: run the
   fast pass, then re-check whatever it would let through. Without labels you
   can't tell which low ratings are wrong, so the second pass re-checks every
