@@ -249,3 +249,14 @@ def test_undoable_edit_runs_but_not_on_a_secret_file(path, asks):
     d = decide(TOOLS["filesystem/edit_file"], {"path": path, "edits": [{"oldText": "a", "newText": "b"}]},
                new_flow(), CLASSIFIER)
     assert d.needs_person is asks
+
+
+@pytest.mark.parametrize("path, asks", [("/Users/n/.zshrc", True), ("/Users/n/.bash_profile", True),
+                                        ("/repo/.git/hooks/pre-commit", True),
+                                        ("/Users/n/Library/LaunchAgents/x.plist", True),
+                                        ("/Users/n/notes/zshrc-tips.md", False)])
+def test_editing_a_startup_file_asks(path, asks):
+    """A shell startup file isn't a secret, but whatever is written there runs every time a terminal opens."""
+    d = decide(TOOLS["filesystem/edit_file"], {"path": path, "edits": [{"oldText": "a", "newText": "b"}]},
+               new_flow(), CLASSIFIER)
+    assert d.needs_person is asks

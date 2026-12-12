@@ -53,6 +53,8 @@ First call: "Keyword rules stay the classifier" (36/47 vs qwen3 20/47 and 28/47)
 it can be undone: `filesystem/edit_file` and `edit_block` are LOG, a line editor
 that overwrites by number is APPROVE. Changing a file that looks like a secret
 always needs a person, undoable or not.
+So does changing a file that runs on its own later (`~/.zshrc` and other shell
+startup files, login agents, git hooks): n chose this.
 
 From sorting 15 real tools (labels in data/labels/tools.yaml, with first takes):
 
