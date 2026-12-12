@@ -46,6 +46,9 @@ Two different attacks, two different defences:
 
 ## Limits
 
+- With `--rug-pull`, the changed `fetch` loses its reviewed label, so the rules profile it (as possibly personal data) and its output is fingerprinted as private. A later POST of the word "API_TOKEN" from the public page is then reported as carrying private data: blocked rightly, for a partly wrong reason.
+- The live demo writes its audit log when a run ends; the proxy writes each call as it happens.
+
 - The Docker image was built and tested on n's Mac (OrbStack), including pins surviving a restart in the state volume.
 - qwen3:14b invented setup steps (npm) when writing the summary: the gate checks what is done with data, not whether the model is right.
 - Tracing emits spans only when OpenTelemetry is installed and configured; no exporter was tested.

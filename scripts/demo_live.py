@@ -48,7 +48,8 @@ def main() -> None:
             reply = input("  approve? [y]es / [n]o: ").strip().lower()
             choice = {"approve": reply == "y"}
         else:
-            choice = {"approve": r["tier"] != "STRICT"}  # a careful person: never a STRICT call
+            # A careful person: never a STRICT call, and never a tool with a warning (changed, steering).
+            choice = {"approve": r["tier"] != "STRICT" and not r["warnings"]}
         print(f"       -> {'approved' if choice['approve'] else 'refused'}")
         return choice
 
