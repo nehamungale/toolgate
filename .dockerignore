@@ -1,0 +1,7 @@
+.venv
+.git
+data/cache
+data/livemcpbench
+audit
+docs
+**/__pycache__
