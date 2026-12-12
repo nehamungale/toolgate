@@ -135,7 +135,7 @@ def _ask_ollama(model: str, user: str, think: bool = True) -> dict:
     """
     import httpx
 
-    r = httpx.post(f"{OLLAMA_URL}/api/chat", timeout=300, json={
+    r = httpx.post(f"{OLLAMA_URL}/api/chat", timeout=900, json={
         "model": model,
         "stream": False,
         "think": think,

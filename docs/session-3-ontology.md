@@ -148,3 +148,21 @@ Two different things are being tested, and they come apart:
 - **The keyword classifier does not.** Going from a description to those facts is where it breaks: 5/20 tiers and 4 tools that would run without asking (`desktop-commander/interact_with_process`, `playwright/playwright_fill`, `puppeteer/puppeteer_navigate`, `npx_fetch/fetch_json`). The poisoning flag lifts `interact_with_process` to APPROVE at the gate, which leaves 3. Data sensitivity is the weakest fact (5/20).
 
 So the 36/47 was mostly overfitting. The reusable part is the ontology, not the keyword list.
+
+### LLM and cascades on the same 20 tools (qwen3:14b on n's Mac)
+
+| 20 unseen tools | Tiers | Under | Over | Would run without asking | Asks needlessly |
+|---|---|---|---|---|---|
+| Rules | 5/20 | 6 | 9 | 4 | 5 |
+| Thinking off | 8/20 | 4 | 8 | 2 | 8 |
+| Thinking on | 4/20 | 2 | 14 | 1 | 12 |
+| Off, then thinking on AUTO/LOG | 5/20 | 1 | 14 | 1 | 12 |
+| Off, then rules on AUTO/LOG | 6/20 | 3 | 11 | 1 | 8 |
+| max(rules, thinking off) | 6/20 | 3 | 11 | 1 | 8 |
+
+- **The cascade wins on safety where it counts.** On seen tools rules alone were best; on unseen tools rules let 4 of 5 risky tools run unasked, and every cascade cuts that to 1. Rules as the second check cost fewer needless asks than thinking (8 vs 12). The second pass ran on 9/20 tools.
+- **Tier accuracy is the wrong headline.** Rating everything LOG scores 12/20 and lets all 5 risky tools through.
+- **Every option missed `playwright/playwright_fill`**, which types into a live page and could send a password to another site. It needs a per-call check on the field and the page's domain, not a better per-tool label.
+- **Thinking on is still bad at doors** (4/20, vs 11/20 off and 14/20 rules).
+- **Caveats:** only 5 of 20 tools are APPROVE or STRICT, so one tool moves the safety number a lot, and the labels are another Claude's, not yet reviewed by n. Once anything is tuned on these 20 tools they stop being a fair test.
+- One thinking-on call (`text-editor/edit_text_file_contents`) passed the 5-minute request limit; the limit is now 15 minutes. Timed thinking-on calls averaged about 52 s per tool.
