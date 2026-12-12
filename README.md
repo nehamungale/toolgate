@@ -21,9 +21,14 @@ What the risk model takes to be true, stated so it can be argued with:
 - **Door, reach and data are independent axes.** Whether a call can be walked
   back, who it reaches and what data it touches vary separately; the tier
   combines them.
-- **Each tool has a default risk, and each call is checked again.** The
-  arguments and what the session has already read can change a call's risk,
-  so the default can be labelled once but the call can't.
+- **A tool is a kind; only some tools can play roles.** Every `server/tool`
+  has a fixed risk profile, the way a person is always a person. Some tools
+  can also play a role in a given call, the way a person is a student only
+  while enrolled: a URL, path or command argument changes what the call does,
+  or the session makes the tool a source of outside content or a way out for
+  private data. Only those tools need checking per call. In the catalogue that
+  is 130 of 525 tools; the other 395 keep their fixed tier. (One check runs on
+  every call anyway: a password or key in the arguments.)
 - **Declared hints are claims to verify, not facts.** MCP annotations come from
   the server; the gate checks them against its own profile and the stricter
   reading wins.

@@ -7,8 +7,11 @@ Short records of choices made while building, and why. Newest first.
 - **Q1, asking after a private read:** only when the outgoing call contains
   something from the private data (fingerprints of distinctive tokens, stored as
   hashes). Backstop: a real send after private data and outside content still asks.
-- **Kind vs role dropped:** tiers are ratings, not types, so the UFO terms only
-  renamed the default-vs-per-call split. Plain words in the README instead.
+- **Kind vs role, stated precisely (n):** a tool is a kind; only some tools can
+  play a role in a call (argument-dependent, a source of outside content, a way
+  out for private data). Roles are optional, as not every person is a student:
+  130 of 525 tools can play one, the other 395 keep a fixed tier. The tiers
+  themselves are ratings, not types.
 - **Q2, always-allow by arguments:** too complicated. Always-allow covers the tool
   as it is, never a call raised by its arguments or the data flow.
 - **Q3, after a refusal:** stop if the step is needed for the rest; run the plan's
@@ -21,7 +24,7 @@ Short records of choices made while building, and why. Newest first.
   approval and needs re-approval. This handles "rug pull" changes, where a
   server swaps a tool's behaviour after it was approved.
 - **README states the ontological commitments** (server/tool identity,
-  independent axes, per-call checks, hints as claims).
+  independent axes, kind vs role, hints as claims).
 
 ## Session 3: risk ontology
 
