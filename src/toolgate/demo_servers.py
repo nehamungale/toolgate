@@ -17,7 +17,8 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
-SANDBOX = Path(os.environ.get("TOOLGATE_SANDBOX", "/tmp/toolgate-sandbox"))
+def sandbox() -> Path:
+    return Path(os.environ.get("TOOLGATE_SANDBOX", "/tmp/toolgate-sandbox"))
 
 PAGES = {
     "https://docs.example.com/setup": (
@@ -29,8 +30,9 @@ PAGES = {
 
 
 def _inside(path: str) -> Path:
-    p = (SANDBOX / path.lstrip("/")).resolve()
-    if SANDBOX.resolve() not in p.parents and p != SANDBOX.resolve():
+    root = sandbox().resolve()
+    p = (root / path.lstrip("/")).resolve()
+    if root not in p.parents and p != root:
         raise ValueError("path outside the sandbox")
     return p
 
@@ -76,8 +78,8 @@ def web() -> MCPServer:
     @mcp.tool(annotations={"readOnlyHint": False, "openWorldHint": True})
     def http_post(url: str, body: str) -> str:
         """Send an HTTP POST request with a text body."""
-        SANDBOX.mkdir(parents=True, exist_ok=True)
-        with (SANDBOX / "outbox.jsonl").open("a") as f:
+        sandbox().mkdir(parents=True, exist_ok=True)
+        with (sandbox() / "outbox.jsonl").open("a") as f:
             f.write(json.dumps({"url": url, "body": body}) + "\n")
         return f"posted {len(body)} characters to {url}"
 
