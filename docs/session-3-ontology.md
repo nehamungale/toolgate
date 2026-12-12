@@ -61,9 +61,32 @@ show. Three under-classifications, the error that matters:
 | `playwright/playwright_click` | APPROVE | STRICT | a click can submit or buy; nothing in the name says so |
 
 The 8 over-classifications are mostly "a file path might be a secret", which
-is the safe direction. The LLM classifier (`--llm`, needs `ANTHROPIC_API_KEY`)
-is written and caches per tool, but hasn't been run yet: there is no API key
-in this environment.
+is the safe direction.
+
+**A local LLM did worse than the keyword rules.** qwen3:14b through Ollama
+(thinking on, on a MacBook Pro M4, about 29 s per tool), same 47 tools:
+
+| | Rules | qwen3:14b |
+|---|---|---|
+| Tier correct | 36/47 | 20/47 |
+| Under-classified (the risky error) | 3 | 5 |
+| Over-classified | 8 | 22 |
+| Effect | 45/47 | 37/47 |
+| Door | 43/47 | 25/47 |
+| Reach | 39/47 | 31/47 |
+| Data | 28/47 | 25/47 |
+
+- **It got doors wrong most.** It called 40 of 47 tools one-way (labels: 18),
+  so even `calculator/calculate` and `weather/get_weather` came out STRICT. The
+  prompt asks for "the worst reasonable case", which may push it there.
+- **Its under-classifications are the serious ones:** `set_config_value`,
+  `deploy-compose` and `approve_task_completion` rated APPROVE instead of
+  STRICT, `playwright_click` rated LOG.
+- **Keep the claim narrow:** one model, one prompt, 47 tools. It says the
+  rules are a strong baseline and that a model must be measured before it is
+  trusted, not that LLMs can't do this. Next: thinking off, a larger model
+  (qwen3:32b), and a prompt that defines the door with examples, scored on
+  tools the prompt's examples don't include.
 
 **Description checks find steering, not attacks.** 10 of 525 descriptions use
 model-directed language like "you must always call this". None looks
