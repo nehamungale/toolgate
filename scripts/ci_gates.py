@@ -1,6 +1,6 @@
 """Eval gates for CI: fail the build if the gate gets less safe.
 
-1. Held-out tools (blind labels, n reviewed the risky ones): how many tools that need a
+1. Held-out tools (blind labels, then reviewed by n): how many tools that need a
    person would the gate let run without asking, judged on the tool alone with the
    tools.yaml labels only (so the held-out labels can't leak in)? Must not exceed the
    recorded baseline. Lower it here when the classifier improves; never raise it.

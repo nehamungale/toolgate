@@ -21,6 +21,12 @@ SECRET_PATH = re.compile(
     r"credentials|secrets?(\.|/|$)|\.kube/config|\.docker/config\.json|.*\.pem$|.*\.key$)",
     re.IGNORECASE,
 )
+# Files that run on their own later: shell startup files, login agents, git hooks. Not secrets, but a
+# change to one runs every time a terminal opens (or a commit is made), so writing one is like running code.
+STARTUP_PATH = re.compile(
+    r"(^|/)(\.(bash|zsh)rc$|\.bash_profile$|\.bash_login$|\.profile$|\.zprofile$|\.zshenv$|\.zlogin$|"
+    r"\.config/fish/config\.fish$|Library/LaunchAgents/|\.config/autostart/|\.git/hooks/)",
+)
 # Commands that only look. Anything else run through a shell is treated as able to do anything.
 READ_ONLY_COMMANDS = {"ls", "pwd", "cat", "head", "tail", "wc", "echo", "date", "whoami", "git status", "git log",
                       "git diff", "grep", "find", "which", "env"}
@@ -62,7 +68,7 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
     """Tier for one call: the base tier, raised by what the arguments say."""
     result = CallCheck(tier=profile.tier, reasons=[f"base: {profile.tier.name}"], data=profile.data, reach=profile.reach)
     effect, door = profile.effect, profile.door
-    lowered = False
+    lowered = secret_path = startup_path = False
     for name in profile.arg_dependent:
         value = args.get(name)
         if value is None:
@@ -70,8 +76,11 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
         value = str(value)
         if name in ("path", "file_path", "source", "destination", "paths"):
             if check_path(value) == Data.SECRET:
-                result.data = Data.SECRET
+                result.data, secret_path = Data.SECRET, True
                 result.reasons.append(f"{name} looks like a secret: {value}")
+            if STARTUP_PATH.search(value):
+                startup_path = True
+                result.reasons.append(f"{name} runs on its own later (startup file or hook): {value}")
         elif name in ("url", "uri", "endpoint"):
             result.reach = check_url(value, set(internal_domains))
             result.reasons.append(f"{name} reaches {result.reach.value}: {urlparse(value).hostname}")
@@ -91,4 +100,11 @@ def check_call(profile: Profile, args: dict, internal_domains: set[str] = frozen
         if updated != result.tier:
             result.reasons.append(f"{'lowered' if updated < result.tier else 'raised'} to {updated.name}")
         result.tier = updated
+    if secret_path and effect != Effect.READ and result.tier < Tier.STRICT:
+        # Even a change that can be undone: an edited key or credentials file is used straight away.
+        result.reasons.append("raised to STRICT: changes a file that looks like a secret")
+        result.tier = Tier.STRICT
+    if startup_path and effect != Effect.READ and result.tier < Tier.APPROVE:
+        result.reasons.append("raised to APPROVE: changes a file that runs on its own later")
+        result.tier = Tier.APPROVE
     return result

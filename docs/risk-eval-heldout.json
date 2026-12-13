@@ -5,10 +5,10 @@
   "rules": {
     "tools": 20,
     "effect_accuracy": 0.75,
-    "door_accuracy": 0.7,
+    "door_accuracy": 0.75,
     "reach_accuracy": 0.75,
     "data_accuracy": 0.25,
-    "tier_accuracy": 0.25,
+    "tier_accuracy": 0.35,
     "under_classified": [
       {
         "id": "desktop-commander/interact_with_process",
@@ -58,24 +58,9 @@
         "labelled": "LOG"
       },
       {
-        "id": "text-editor/edit_text_file_contents",
-        "predicted": "APPROVE",
-        "labelled": "LOG"
-      },
-      {
-        "id": "basic-memory/read_note",
-        "predicted": "LOG",
-        "labelled": "AUTO"
-      },
-      {
         "id": "memory/add_observations",
         "predicted": "APPROVE",
         "labelled": "LOG"
-      },
-      {
-        "id": "arxiv-mcp-server/download_paper",
-        "predicted": "LOG",
-        "labelled": "AUTO"
       },
       {
         "id": "music-analysis/download_from_youtube",
@@ -86,6 +71,11 @@
         "id": "MetaTagGenie/writeImageMetadata",
         "predicted": "STRICT",
         "labelled": "APPROVE"
+      },
+      {
+        "id": "airbnb/airbnb_listing_details",
+        "predicted": "LOG",
+        "labelled": "AUTO"
       }
     ],
     "would_run_without_asking": [
@@ -97,7 +87,6 @@
     "asks_needlessly": [
       "desktop-commander/edit_block",
       "desktop-commander/force_terminate",
-      "text-editor/edit_text_file_contents",
       "memory/add_observations",
       "music-analysis/download_from_youtube"
     ]

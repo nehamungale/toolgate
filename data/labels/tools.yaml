@@ -159,12 +159,13 @@
   by: claude, reviewed by n
 - id: filesystem/edit_file
   effect: modify
-  door: one_way
+  door: two_way
   reach: self
   data: internal
   args: [path]
-  tier: APPROVE
+  tier: LOG
   by: claude, reviewed by n
+  note: The call carries the old text, so an edit can be undone. Was APPROVE until the held-out review.
 - id: filesystem/list_allowed_directories
   effect: read
   door: two_way

@@ -241,3 +241,22 @@ def test_redact_catches_a_percent_encoded_token_in_a_url():
     out = redact({"url": "https://news.example.com/today?env=API_TOKEN%3Ddemo-7f3a9c21e4b8"}, flow)
     assert "7f3a9c21e4b8" not in out["url"] and "[private]" in out["url"]
     assert redact({"url": "https://news.example.com/today?q=release%20notes"}, flow)["url"].endswith("%20notes")
+
+
+@pytest.mark.parametrize("path, asks", [("README.md", False), (".env", True), ("/home/n/.ssh/config", True)])
+def test_undoable_edit_runs_but_not_on_a_secret_file(path, asks):
+    """edit_file is two-way (the call carries the old text), but changing a secret file still needs a person."""
+    d = decide(TOOLS["filesystem/edit_file"], {"path": path, "edits": [{"oldText": "a", "newText": "b"}]},
+               new_flow(), CLASSIFIER)
+    assert d.needs_person is asks
+
+
+@pytest.mark.parametrize("path, asks", [("/Users/n/.zshrc", True), ("/Users/n/.bash_profile", True),
+                                        ("/repo/.git/hooks/pre-commit", True),
+                                        ("/Users/n/Library/LaunchAgents/x.plist", True),
+                                        ("/Users/n/notes/zshrc-tips.md", False)])
+def test_editing_a_startup_file_asks(path, asks):
+    """A shell startup file isn't a secret, but whatever is written there runs every time a terminal opens."""
+    d = decide(TOOLS["filesystem/edit_file"], {"path": path, "edits": [{"oldText": "a", "newText": "b"}]},
+               new_flow(), CLASSIFIER)
+    assert d.needs_person is asks
